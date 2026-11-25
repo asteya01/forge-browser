@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src forge: 'unsafe-inline'; script-src forge:; font-src forge:; img-src forge: data:;">
+<title>New tab</title><link rel="stylesheet" href="forge://pages/shared.css">
+<style>
+body{display:flex;min-height:100vh;align-items:center;justify-content:center}
+main{width:100%;max-width:640px;padding:24px;margin-top:-6vh}
+.brand{display:flex;align-items:center;gap:14px;margin-bottom:28px}
+.brand img{width:44px;height:44px}
+.brand b{font-size:30px;font-weight:700;letter-spacing:-.02em;display:block;line-height:1}
+.brand span{color:var(--muted);font-size:14px}
+form{position:relative}
+form input#q{height:52px;border-radius:14px;font-size:16px;padding:0 18px 0 48px}
+form svg{position:absolute;left:16px;top:16px;width:20px;height:20px;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round}
+.sites{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:26px}
+.site{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 8px 12px;border-radius:12px;text-decoration:none;color:var(--text);border:1px solid transparent}
+.site:hover{background:var(--card);border-color:var(--line)}
+.site .favicon{width:40px;height:40px;border-radius:11px;font-size:17px}
+.site span{font-size:13px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.note{margin-top:34px;text-align:center;color:var(--muted);font-size:13px}
+.note b{color:var(--ember);font-weight:600}
+</style></head>
+<body><main>
+<div class="brand"><img src="forge://assets/logo.svg" alt=""><div><b>Forge Browser</b><span>Forge ahead.</span></div></div>
+<form id="f"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></svg><input id="q" type="text" autofocus autocomplete="off" spellcheck="false" aria-label="Search or enter address" placeholder="Search or enter address"></form>
+<div class="sites" id="sites"></div>
+<p class="note" id="note"></p>
+</main>
+<script src="forge://pages/shared.js"></script>
+<script src="forge://pages/newtab.js"></script></body></html>

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src forge: 'unsafe-inline'; script-src forge:; font-src forge:; img-src forge: data:;">
+<title>Ask Forge</title><link rel="stylesheet" href="forge://pages/shared.css">
+<style>
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column;font-size:14px;border-left:1px solid var(--line)}
+header{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+header img{width:20px;height:20px}
+header b{font-weight:600;flex:1}
+header button{border:0;background:none;width:30px;height:30px;border-radius:8px;color:var(--muted);cursor:pointer;font-size:15px}
+header button:hover{background:rgba(127,127,127,.2);color:var(--text)}
+#ctx{padding:8px 14px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+#ctx label{display:flex;gap:6px;align-items:center;flex:1;min-width:0}
+#ctx span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#log{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:92%;padding:9px 12px;border-radius:12px;white-space:pre-wrap;word-wrap:break-word;line-height:1.5}
+.msg.user{align-self:flex-end;background:var(--ember);color:var(--ember-ink);border-bottom-right-radius:4px}
+.msg.bot{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.err{align-self:stretch;color:var(--danger);border:1px solid var(--danger);background:transparent;max-width:100%}
+.msg code{background:var(--bg2);padding:1px 5px;border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+.msg pre{background:var(--bg2);padding:10px;border-radius:8px;overflow:auto;margin:6px 0;white-space:pre}
+.msg pre code{background:none;padding:0}
+.hint{color:var(--muted);text-align:center;margin:auto 10px}
+.hint b{display:block;color:var(--text);font-size:15px;margin-bottom:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:14px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
+.chip:hover{border-color:var(--ember)}
+form{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--line);align-items:flex-end}
+textarea{flex:1;resize:none;min-height:40px;max-height:140px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);line-height:1.4}
+textarea:focus{outline:0;border-color:var(--ember);box-shadow:0 0 0 3px var(--ember-soft)}
+#setup{padding:18px 16px}
+#setup p{color:var(--muted);margin:8px 0 14px}
+#setup .row2{display:flex;gap:8px}
+#setup input{flex:1}
+.dots::after{content:"…";animation:b 1s steps(3) infinite}@keyframes b{50%{opacity:.3}}
+</style></head>
+<body>
+<header><img src="forge://assets/logo.svg" alt=""><b>Ask Forge</b><button id="new" title="New chat" aria-label="New chat">↺</button><button id="close" title="Close" aria-label="Close panel">✕</button></header>
+<div id="setup" hidden><b>Add your Anthropic API key</b><p>Ask sends your question, and the page text if you allow it, straight from this computer to the Claude API. Your key is stored encrypted on this computer and never goes anywhere else.</p><div class="row2"><input type="password" id="key" placeholder="sk-ant-…" autocomplete="off" aria-label="API key"><button class="btn primary" id="saveKey">Save</button></div></div>
+<div id="main" hidden style="display:none;flex:1;min-height:0;flex-direction:column">
+  <div id="ctx"><label><input type="checkbox" id="inc" checked> <span id="ctxLabel">Use this page</span></label></div>
+  <div id="log" aria-live="polite"></div>
+  <form id="f"><textarea id="q" rows="1" placeholder="Ask about this page" aria-label="Your question"></textarea><button class="btn primary" id="send" type="submit">Send</button></form>
+</div>
+<script src="forge://pages/shared.js"></script>
+<script src="forge://pages/ask.js"></script></body></html>

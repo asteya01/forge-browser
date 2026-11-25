@@ -1,0 +1,19 @@
+{
+  "name": "forge-browser",
+  "productName": "Forge Browser",
+  "version": "0.1.0",
+  "description": "Forge Browser: a private, fast browser with Forge built in. Forge ahead.",
+  "main": "main.js",
+  "license": "MIT",
+  "author": "Forgeline",
+  "scripts": {
+    "start": "electron .",
+    "package": "node build/package.js"
+  },
+  "dependencies": {
+    "@fontsource/instrument-sans": "^5.1.0"
+  },
+  "devDependencies": {
+    "electron": "45.5.0"
+  }
+}

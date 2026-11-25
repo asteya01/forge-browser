@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src forge: 'unsafe-inline'; script-src forge:; font-src forge:; img-src forge: data:;">
+<title>Settings</title><link rel="stylesheet" href="forge://pages/shared.css">
+<style>
+section{margin-top:28px}
+section h2{font-size:15px;font-weight:600;margin-bottom:10px}
+.card{border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.set{display:flex;align-items:center;gap:16px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.set:last-child{border-bottom:0}
+.set .l{flex:1;min-width:0}.set .l b{font-weight:500;display:block}.set .l small{color:var(--muted);display:block;margin-top:1px}
+.set select,.set input[type=text]{width:240px}
+.sw{position:relative;width:42px;height:24px;flex:none}
+.sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.sw i{position:absolute;inset:0;border-radius:12px;background:var(--line);transition:background .15s;pointer-events:none}
+.sw i::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw input:checked+i{background:var(--ember)}
+.sw input:checked+i::after{transform:translateX(18px)}
+.sw input:focus-visible+i{outline:2px solid var(--ember);outline-offset:2px}
+.msg{color:var(--ok);font-size:13px;min-height:1.4em;margin-top:8px}
+.checks{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 14px}
+.checks label{display:flex;align-items:center;gap:7px}
+</style></head>
+<body><div class="wrap">
+<h1>Settings</h1><p class="sub">Changes save automatically.</p>
+
+<section><h2>General</h2><div class="card">
+  <div class="set"><div class="l"><b>Search engine</b><small>Used when you type something that isn't a web address.</small></div><select id="searchEngine" aria-label="Search engine"></select></div>
+  <div class="set"><div class="l"><b>Home page</b><small>Opens with the Home shortcut and in new windows.</small></div><input type="text" id="homepage" aria-label="Home page" spellcheck="false"></div>
+  <div class="set"><div class="l"><b>Theme</b></div><select id="theme" aria-label="Theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">Match system</option></select></div>
+</div></section>
+
+<section><h2>Privacy</h2><div class="card">
+  <div class="set"><div class="l"><b>Block trackers</b><small>Stops ad and tracking requests from third-party sites.</small></div><label class="sw"><input type="checkbox" id="blockTrackers" aria-label="Block trackers"><i></i></label></div>
+  <div class="set"><div class="l"><b>Upgrade to HTTPS</b><small>Opens secure versions of sites. If one is missing, you choose whether to continue.</small></div><label class="sw"><input type="checkbox" id="httpsUpgrade" aria-label="Upgrade to HTTPS"><i></i></label></div>
+  <div class="set"><div class="l"><b>Block third-party cookies</b><small>May sign you out of sites that embed logins from other domains.</small></div><label class="sw"><input type="checkbox" id="blockThirdPartyCookies" aria-label="Block third-party cookies"><i></i></label></div>
+  <div class="set"><div class="l"><b>Send "Do Not Track" and Global Privacy Control</b><small>Asks sites not to sell or share your data.</small></div><label class="sw"><input type="checkbox" id="sendGpc" aria-label="Send Global Privacy Control"><i></i></label></div>
+</div></section>
+
+<section><h2>Clear browsing data</h2><div class="card" style="padding:14px 16px">
+  <div class="checks">
+    <label><input type="checkbox" id="c-history" checked> History</label>
+    <label><input type="checkbox" id="c-cookies" checked> Cookies and site data</label>
+    <label><input type="checkbox" id="c-cache" checked> Cached files</label>
+    <label><input type="checkbox" id="c-downloads"> Download list</label>
+  </div>
+  <button class="btn danger" id="clear">Clear data</button><div class="msg" id="clearMsg" role="status"></div>
+</div></section>
+
+<section><h2>Ask Forge</h2><div class="card">
+  <div class="set"><div class="l"><b>Anthropic API key</b><small id="keyState">Ask uses your own key. It is stored encrypted on this computer.</small></div><input type="password" id="key" placeholder="sk-ant-…" autocomplete="off" style="width:240px" aria-label="API key"><button class="btn" id="saveKey">Save</button></div>
+  <div class="set"><div class="l"><b>Model</b></div><input type="text" id="askModel" aria-label="Model" spellcheck="false"></div>
+  <div class="set"><div class="l"><b>API address</b><small>Must start with https://</small></div><input type="text" id="askBaseUrl" aria-label="API address" spellcheck="false"></div>
+</div><div class="msg" id="askMsg" role="status"></div></section>
+</div>
+<script src="forge://pages/shared.js"></script>
+<script src="forge://pages/settings.js"></script></body></html>

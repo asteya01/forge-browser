@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; img-src 'self' data: https: http:;">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forge Browser</title>
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<div id="tabstrip" class="tabstrip">
+  <div id="tabs" class="tabs" role="tablist" aria-label="Open tabs"></div>
+  <button id="newtab" class="icon-btn small" title="New tab (Ctrl+T)" aria-label="New tab"></button>
+  <div class="strip-fill"></div>
+</div>
+<div class="toolbar">
+  <div class="navbtns">
+    <button id="back" class="icon-btn" title="Back" aria-label="Back"></button>
+    <button id="forward" class="icon-btn" title="Forward" aria-label="Forward"></button>
+    <button id="reload" class="icon-btn" title="Reload (Ctrl+R)" aria-label="Reload"></button>
+  </div>
+  <form id="omni" class="omni" autocomplete="off">
+    <span id="secure" class="secure" title=""></span>
+    <input id="url" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Address bar" placeholder="Search or enter address" role="combobox" aria-expanded="false">
+    <span id="shield" class="shield" hidden title=""></span>
+    <button id="star" type="button" class="icon-btn small" title="Bookmark this page (Ctrl+D)" aria-label="Bookmark this page"></button>
+  </form>
+  <button id="ask" class="ask-btn" title="Ask Forge about this page (Ctrl+Shift+A)"><span class="ic"></span><span>Ask</span></button>
+  <button id="downloads" class="icon-btn" title="Downloads (Ctrl+J)" aria-label="Downloads" hidden></button>
+  <button id="menu" class="icon-btn" title="Menu" aria-label="Menu"></button>
+</div>
+<div id="progress" class="progress" aria-hidden="true"></div>
+<script src="ui.js"></script>
+</body>
+</html>

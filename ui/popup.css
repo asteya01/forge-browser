@@ -1,0 +1,60 @@
+@font-face{font-family:"Instrument Sans";font-weight:400;src:url("../assets/fonts/instrument-sans-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"Instrument Sans";font-weight:500;src:url("../assets/fonts/instrument-sans-latin-500-normal.woff2") format("woff2")}
+@font-face{font-family:"Instrument Sans";font-weight:600;src:url("../assets/fonts/instrument-sans-latin-600-normal.woff2") format("woff2")}
+:root{--bg:#1a1d22;--bg2:#23272e;--line:#30353d;--text:#e9e6e1;--muted:#98a0a9;--ember:#ff7a1a;--hover:rgba(127,127,127,.16);color-scheme:dark}
+@media (prefers-color-scheme: light){:root{--bg:#f6f4f1;--bg2:#fff;--line:#dcd8d1;--text:#1b1d21;--muted:#667079;--ember:#e8620a;color-scheme:light}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:400 13px/1.3 "Instrument Sans",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:default;text-align:left}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#root{height:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+
+/* menu */
+.menu{padding:6px;display:flex;flex-direction:column;height:100%;overflow:auto}
+.mi{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:7px;width:100%}
+.mi:hover,.mi:focus-visible{background:var(--hover);outline:0}
+.mi .k{margin-left:auto;color:var(--muted);font-size:12px}
+.mi svg{color:var(--muted)}
+.sep{height:1px;background:var(--line);margin:5px 6px}
+.zoom{display:flex;align-items:center;gap:4px;padding:2px 6px 2px 10px;height:36px}
+.zoom span.l{flex:1;display:flex;align-items:center;gap:10px}
+.zoom .v{min-width:46px;text-align:center;font-weight:500}
+.zbtn{width:30px;height:28px;border-radius:7px;display:grid;place-items:center}
+.zbtn:hover{background:var(--hover)}
+.priv{margin:2px 10px 6px;color:var(--muted);font-size:12px}
+
+/* suggestions */
+.sug{padding:6px;height:100%;overflow:hidden}
+.si{display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;border-radius:7px;cursor:default}
+.si.sel,.si:hover{background:var(--hover)}
+.si svg{color:var(--muted)}
+.si .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.si .u{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 40%;font-size:12px}
+.si .t{flex:0 1 auto}
+
+/* find */
+.find{display:flex;align-items:center;gap:4px;padding:8px;height:100%}
+.find input{flex:1;min-width:0;height:30px;border:1px solid var(--line);border-radius:7px;background:var(--bg2);padding:0 9px;outline:0;-webkit-user-select:text;user-select:text}
+.find input:focus{border-color:var(--ember)}
+.find .n{color:var(--muted);min-width:52px;text-align:center;font-size:12px}
+.ib{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--muted)}
+.ib:hover{background:var(--hover);color:var(--text)}
+
+/* downloads */
+.dl{display:flex;flex-direction:column;height:100%}
+.dl h2{margin:0;padding:12px 14px 6px;font-size:13px;font-weight:600;display:flex;align-items:center}
+.dl h2 button{margin-left:auto;color:var(--muted);font-size:12px;padding:3px 6px;border-radius:6px}
+.dl h2 button:hover{background:var(--hover);color:var(--text)}
+.dl .list{overflow:auto;padding:4px 6px 8px;flex:1}
+.di{padding:8px 8px;border-radius:8px;display:flex;flex-direction:column;gap:5px}
+.di:hover{background:var(--hover)}
+.di .row{display:flex;align-items:center;gap:8px}
+.di .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.di .st{color:var(--muted);font-size:12px}
+.di .bar{height:3px;border-radius:2px;background:var(--line);overflow:hidden}
+.di .bar i{display:block;height:100%;background:var(--ember)}
+.di .acts{display:flex;gap:4px}
+.di .acts button{font-size:12px;color:var(--muted);padding:3px 7px;border-radius:6px;border:1px solid var(--line)}
+.di .acts button:hover{color:var(--text);background:var(--hover)}
+.empty{padding:26px 16px;text-align:center;color:var(--muted)}

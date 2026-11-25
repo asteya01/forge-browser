@@ -1,0 +1,493 @@
+'use strict';
+const path = require('path');
+const fs = require('fs');
+const { pathToFileURL } = require('url');
+const {
+  app, BrowserWindow, Menu, protocol, net, session, ipcMain, nativeTheme, dialog, shell, safeStorage,
+} = require('electron');
+
+app.setName('Forge Browser');
+if (process.env.FORGE_DEBUG_PORT) app.commandLine.appendSwitch('remote-debugging-port', process.env.FORGE_DEBUG_PORT);
+if (process.env.FORGE_USER_DATA) app.setPath('userData', process.env.FORGE_USER_DATA);
+if (process.env.FORGE_NO_GPU) app.disableHardwareAcceleration();
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'forge', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
+]);
+
+const { Stores } = require('./lib/store');
+const { ENGINES, resolveInput, siteOf, hostOf, isPrivateHost } = require('./lib/urls');
+const { isTrackerHost, count: BLOCKLIST_COUNT } = require('./lib/blocklist');
+const { streamAnswer } = require('./lib/ask');
+const { BrowserWindowManager } = require('./lib/window');
+
+const isMac = process.platform === 'darwin';
+const ROOT = __dirname;
+let stores;
+const windows = new Set();
+const blocked = new Map();            // webContents id -> trackers blocked on the current page
+const typedHttp = new Set();          // http:// addresses the user typed on purpose (not upgraded)
+const allowedHttpHosts = new Set();   // hosts the user chose to open over http
+const downloads = [];
+let privateCount = 0;
+let persistentSes = null;
+let memKey = null;                    // API key kept in memory when the system keychain is unavailable
+const asks = new Map();               // request id -> AbortController
+
+// ------------------------------------------------------------------ helpers the window code uses
+const ctx = {
+  settings: () => stores.settings.data,
+  theme: () => { const t = stores.settings.data.theme; return t === 'light' || t === 'dark' ? t : (nativeTheme.shouldUseDarkColors ? 'dark' : 'light'); },
+  homepage: () => stores.settings.data.homepage || 'forge://newtab',
+  history: {
+    visit(url, title) {
+      const h = stores.history.data;
+      const i = h.findIndex((r) => r.url === url);
+      if (i >= 0) { const [r] = h.splice(i, 1); r.time = Date.now(); r.visits = (r.visits || 1) + 1; if (title) r.title = title; h.unshift(r); }
+      else h.unshift({ url, title: title || '', time: Date.now(), visits: 1 });
+      if (h.length > 5000) h.length = 5000;
+      stores.history.save();
+    },
+    setTitle(url, title) {
+      const r = stores.history.data.find((x) => x.url === url);
+      if (r && title) { r.title = title; stores.history.save(); }
+    },
+  },
+  blockedFor(id, reset) { if (reset) blocked.set(id, 0); return blocked.get(id) || 0; },
+  dropBlocked(id) { blocked.delete(id); },
+  getSession(isPrivate) {
+    if (!isPrivate) {
+      if (!persistentSes) { persistentSes = session.fromPartition('persist:forge'); setupSession(persistentSes, false); }
+      return persistentSes;
+    }
+    const ses = session.fromPartition('forge-private-' + (++privateCount) + '-' + Date.now());
+    setupSession(ses, true);
+    return ses;
+  },
+  allowHttpOnce(url) { if (/^http:/i.test(url)) typedHttp.add(url); },
+  bookmarkFor(url) { return stores.bookmarks.data.find((b) => b.url === url) || null; },
+  addBookmark({ url, title }) {
+    stores.bookmarks.data.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), url, title: title || url, added: Date.now() });
+    stores.bookmarks.save();
+    refreshAll();
+  },
+  removeBookmark(id) {
+    stores.bookmarks.data = stores.bookmarks.data.filter((b) => b.id !== id);
+    stores.bookmarks.save();
+    refreshAll();
+  },
+  downloadSummary() {
+    const active = downloads.filter((d) => d.state === 'progressing').length;
+    return { active, total: downloads.length };
+  },
+  hasAskKey: () => !!getAskKey(),
+  openWindow({ private: priv = false, url } = {}) {
+    const w = new BrowserWindowManager(ctx, { isPrivate: priv, firstUrl: url });
+    windows.add(w);
+    return w;
+  },
+  windowClosed(w) { windows.delete(w); },
+};
+
+function refreshAll() { for (const w of windows) w.queueState(); }
+function managerFor(sender) {
+  for (const w of windows) {
+    if (w.wc.id === sender.id || w.ask.webContents.id === sender.id) return w;
+    if (w.tabs.some((t) => t.wc.id === sender.id)) return w;
+    for (const p of w.popups.values()) if (!p.win.isDestroyed() && p.win.webContents.id === sender.id) return w;
+  }
+  return null;
+}
+function fromUI(e) { const w = [...windows].find((x) => x.wc.id === e.sender.id); return w || null; }
+function fromPopup(e) {
+  for (const w of windows) for (const p of w.popups.values()) if (!p.win.isDestroyed() && p.win.webContents.id === e.sender.id) return w;
+  return null;
+}
+function fromInternalPage(e) {
+  const url = e.senderFrame ? e.senderFrame.url : '';
+  if (!/^forge:\/\//.test(url)) return null;
+  return managerFor(e.sender);
+}
+
+// ------------------------------------------------------------------ API key (kept encrypted when possible)
+function getAskKey() {
+  if (process.env.FORGE_ASK_API_KEY) return process.env.FORGE_ASK_API_KEY;
+  if (memKey) return memKey;
+  const enc = stores.secrets.data.askKey;
+  if (enc && safeStorage.isEncryptionAvailable()) {
+    try { return safeStorage.decryptString(Buffer.from(enc, 'base64')); } catch (_) { return null; }
+  }
+  return null;
+}
+function setAskKey(key) {
+  key = String(key || '').trim();
+  if (!key) { memKey = null; delete stores.secrets.data.askKey; stores.secrets.save(); return { stored: 'none' }; }
+  if (safeStorage.isEncryptionAvailable()) {
+    stores.secrets.data.askKey = safeStorage.encryptString(key).toString('base64');
+    stores.secrets.save(); memKey = null;
+    return { stored: 'keychain' };
+  }
+  memKey = key;                       // never written to disk unencrypted
+  return { stored: 'session' };
+}
+
+// ------------------------------------------------------------------ sessions: privacy rules, downloads, permissions
+function internalFile(u) {
+  const host = u.hostname;
+  let base; let rel;
+  if (host === 'assets') { base = path.join(ROOT, 'assets'); rel = decodeURIComponent(u.pathname); }
+  else if (host === 'pages') { base = path.join(ROOT, 'pages'); rel = decodeURIComponent(u.pathname); }
+  else if (/^[a-z]+$/.test(host)) { base = path.join(ROOT, 'pages'); rel = '/' + host + '.html'; }
+  else return null;
+  const file = path.normalize(path.join(base, rel));
+  return file.startsWith(base + path.sep) ? file : null;
+}
+
+function uniquePath(dir, name) {
+  const ext = path.extname(name); const stem = path.basename(name, ext);
+  let p = path.join(dir, name); let n = 1;
+  while (fs.existsSync(p)) p = path.join(dir, `${stem} (${n++})${ext}`);
+  return p;
+}
+
+function setupSession(ses, isPrivate) {
+  ses.setUserAgent(ses.getUserAgent().replace(/\sElectron\/\S+/, '').replace(/\sForge-?Browser\/\S+/i, ''));
+  ses.protocol.handle('forge', (req) => {
+    const file = internalFile(new URL(req.url));
+    if (!file || !fs.existsSync(file)) return new Response('Not found', { status: 404 });
+    return net.fetch(pathToFileURL(file).toString());
+  });
+  const S = () => stores.settings.data;
+  const topUrl = (d) => { try { return d.webContents ? d.webContents.getURL() : (d.referrer || ''); } catch (_) { return ''; } };
+  const thirdParty = (d) => {
+    const top = hostOf(topUrl(d));
+    if (!top) return false;
+    return siteOf(hostOf(d.url)) !== siteOf(top);
+  };
+
+  ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (d, cb) => {
+    let u; try { u = new URL(d.url); } catch (_) { return cb({}); }
+    if (S().httpsUpgrade && d.resourceType === 'mainFrame' && u.protocol === 'http:' && !isPrivateHost(u.hostname)
+        && !typedHttp.has(d.url) && !allowedHttpHosts.has(u.hostname)) {
+      u.protocol = 'https:';
+      const target = u.toString();
+      const mgr = d.webContents ? managerFor(d.webContents) : null;
+      const tab = mgr && mgr.tabs.find((t) => t.wc.id === d.webContents.id);
+      if (tab) tab.upgraded.add(target);
+      return cb({ redirectURL: target });
+    }
+    if (S().blockTrackers && d.resourceType !== 'mainFrame' && isTrackerHost(u.hostname) && thirdParty(d)) {
+      if (d.webContents) {
+        blocked.set(d.webContents.id, (blocked.get(d.webContents.id) || 0) + 1);
+        S().trackersBlockedTotal = (S().trackersBlockedTotal || 0) + 1;
+        stores.settings.save();
+        const mgr = managerFor(d.webContents); if (mgr) mgr.queueState();
+      }
+      return cb({ cancel: true });
+    }
+    return cb({});
+  });
+
+  ses.webRequest.onBeforeSendHeaders({ urls: ['http://*/*', 'https://*/*'] }, (d, cb) => {
+    const h = { ...d.requestHeaders };
+    if (S().sendGpc) { h['Sec-GPC'] = '1'; h.DNT = '1'; }
+    if (S().blockThirdPartyCookies && d.resourceType !== 'mainFrame' && thirdParty(d)) { delete h.Cookie; delete h.cookie; }
+    cb({ requestHeaders: h });
+  });
+
+  ses.webRequest.onHeadersReceived({ urls: ['http://*/*', 'https://*/*'] }, (d, cb) => {
+    if (S().blockThirdPartyCookies && d.resourceType !== 'mainFrame' && thirdParty(d)) {
+      const h = { ...d.responseHeaders };
+      for (const k of Object.keys(h)) if (k.toLowerCase() === 'set-cookie') delete h[k];
+      return cb({ responseHeaders: h });
+    }
+    return cb({});
+  });
+
+  const ALWAYS = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'window-management', 'speaker-selection']);
+  ses.setPermissionCheckHandler((_wc, permission) => ALWAYS.has(permission));
+  ses.setPermissionRequestHandler((wc, permission, cb, details) => {
+    if (ALWAYS.has(permission)) return cb(true);
+    if (!['media', 'geolocation', 'notifications', 'clipboard-read', 'display-capture'].includes(permission)) return cb(false);
+    const mgr = managerFor(wc);
+    const host = hostOf(details.requestingUrl || '') || 'This site';
+    const what = { media: 'use your camera or microphone', geolocation: 'know your location', notifications: 'show notifications', 'clipboard-read': 'read your clipboard', 'display-capture': 'share your screen' }[permission];
+    dialog.showMessageBox(mgr ? mgr.win : undefined, {
+      type: 'question', buttons: ['Allow', 'Block'], defaultId: 1, cancelId: 1, title: 'Permission request',
+      message: `${host} wants to ${what}.`, detail: 'You can change this later by reloading the page.',
+    }).then((r) => cb(r.response === 0)).catch(() => cb(false));
+  });
+
+  ses.on('will-download', (_e, item) => {
+    const dir = app.getPath('downloads');
+    const target = uniquePath(dir, item.getFilename() || 'download');
+    item.setSavePath(target);
+    const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: path.basename(target), path: target, url: item.getURL(), total: item.getTotalBytes(), received: 0, state: 'progressing', time: Date.now(), item };
+    downloads.unshift(rec);
+    const push = () => { refreshAll(); for (const w of windows) w.updatePopup('downloads', { data: downloadList() }); };
+    item.on('updated', (_ev, state) => { rec.received = item.getReceivedBytes(); rec.total = item.getTotalBytes(); if (state === 'interrupted') rec.state = 'interrupted'; push(); });
+    item.once('done', (_ev, state) => { rec.state = state; rec.received = item.getReceivedBytes(); push(); });
+    push();
+  });
+}
+
+function downloadList() {
+  return downloads.slice(0, 30).map((d) => ({ id: d.id, name: d.name, path: d.path, total: d.total, received: d.received, state: d.state }));
+}
+
+// ------------------------------------------------------------------ suggestions for the address bar
+function suggestions(text) {
+  const q = String(text || '').trim().toLowerCase();
+  if (!q) return [];
+  const toks = q.split(/\s+/);
+  const out = [];
+  const seen = new Set();
+  const score = (title, url) => {
+    const hay = (title + ' ' + url).toLowerCase();
+    if (!toks.every((t) => hay.includes(t))) return -1;
+    let s = 1;
+    if (url.toLowerCase().replace(/^https?:\/\/(www\.)?/, '').startsWith(q)) s += 4;
+    if ((title || '').toLowerCase().startsWith(q)) s += 2;
+    return s;
+  };
+  for (const b of stores.bookmarks.data) {
+    const s = score(b.title || '', b.url); if (s < 0 || seen.has(b.url)) continue;
+    seen.add(b.url); out.push({ kind: 'bookmark', title: b.title || b.url, url: b.url, s: s + 3 });
+  }
+  for (const h of stores.history.data.slice(0, 1500)) {
+    const s = score(h.title || '', h.url); if (s < 0 || seen.has(h.url)) continue;
+    seen.add(h.url); out.push({ kind: 'history', title: h.title || h.url, url: h.url, s: s + Math.min(3, (h.visits || 1) / 4) });
+  }
+  out.sort((a, b) => b.s - a.s);
+  const engine = ENGINES[stores.settings.data.searchEngine] || ENGINES.duckduckgo;
+  const direct = resolveInput(text, stores.settings.data.searchEngine);
+  const list = [];
+  if (!direct.isSearch) list.push({ kind: 'go', title: 'Go to ' + text.trim(), url: direct.url });
+  list.push({ kind: 'search', title: `Search ${engine.name} for "${text.trim()}"`, url: resolveInput('? ' + text.trim(), stores.settings.data.searchEngine).url });
+  for (const o of out.slice(0, 6)) list.push({ kind: o.kind, title: o.title, url: o.url });
+  return list.slice(0, 8);
+}
+
+// ------------------------------------------------------------------ IPC: toolbar
+function onUI(channel, fn) { ipcMain.on('ui:' + channel, (e, ...a) => { const w = fromUI(e); if (w) fn(w, ...a); }); }
+onUI('ready', (w) => w.sendState());
+onUI('new-tab', (w, url) => w.openTab(url || 'forge://newtab'));
+onUI('close-tab', (w, id) => w.closeTab(id));
+onUI('activate', (w, id) => w.activate(id));
+onUI('move-tab', (w, { id, index }) => w.moveTab(id, index));
+onUI('navigate', (w, text) => w.navigate(String(text || '')));
+onUI('back', (w) => w.goBack());
+onUI('forward', (w) => w.goForward());
+onUI('reload', (w, hard) => w.reload(!!hard));
+onUI('stop', (w) => w.active && w.active.wc.stop());
+onUI('toggle-bookmark', (w) => w.toggleBookmark());
+onUI('toggle-ask', (w) => w.toggleAsk());
+onUI('hide-popups', (w) => w.hidePopups());
+onUI('suggest-select', (w, i) => { const p = w.popups.get('suggest'); if (p && !p.win.isDestroyed()) p.win.webContents.send('popup:select', i); });
+onUI('open-menu', (w, rect) => {
+  const t = w.active;
+  w.showPopup('menu', { x: rect.right - 264, y: rect.bottom + 6, width: 264, height: 520, data: { zoom: t ? Math.round(t.wc.getZoomFactor() * 100) : 100, isPrivate: w.isPrivate, mac: isMac } });
+});
+onUI('open-find', (w, rect) => {
+  w.showPopup('find', { x: rect.right - 360, y: rect.bottom + 6, width: 352, height: 48, data: {} });
+});
+onUI('open-downloads', (w, rect) => {
+  w.showPopup('downloads', { x: rect.right - 380, y: rect.bottom + 6, width: 380, height: Math.min(460, 96 + Math.max(1, downloads.length) * 64), data: downloadList() });
+});
+onUI('tab-menu', (w, id) => {
+  const t = w.tabs.find((x) => x.id === id); if (!t) return;
+  const i = w.tabs.indexOf(t);
+  Menu.buildFromTemplate([
+    { label: 'Reload', click: () => t.wc.reload() },
+    { label: 'Duplicate tab', click: () => w.openTab(t.errorUrl || t.url, { index: i + 1 }) },
+    { label: t.wc.audioMuted ? 'Unmute site' : 'Mute site', click: () => { t.wc.audioMuted = !t.wc.audioMuted; w.queueState(); } },
+    { type: 'separator' },
+    { label: 'Close tab', click: () => w.closeTab(id) },
+    { label: 'Close other tabs', enabled: w.tabs.length > 1, click: () => w.tabs.filter((x) => x.id !== id).forEach((x) => w.closeTab(x.id)) },
+    { label: 'Close tabs to the right', enabled: i < w.tabs.length - 1, click: () => w.tabs.slice(i + 1).forEach((x) => w.closeTab(x.id)) },
+  ]).popup({ window: w.win });
+});
+ipcMain.handle('ui:suggest', async (e, { text, rect }) => {
+  const w = fromUI(e); if (!w) return [];
+  const list = suggestions(text);
+  if (!list.length) { w.hidePopups('find'); const p = w.popups.get('suggest'); if (p && !p.win.isDestroyed()) p.win.hide(); return []; }
+  const h = Math.min(8, list.length) * 40 + 12;
+  const p = w.popups.get('suggest');
+  if (p && !p.win.isDestroyed() && p.win.isVisible()) w.updatePopup('suggest', { height: h, data: { list, selected: -1 } });
+  else await w.showPopup('suggest', { x: rect.x, y: rect.y + rect.h + 4, width: rect.w, height: h, data: { list, selected: -1 }, focus: false });
+  return list;
+});
+onUI('find', (w, { text, forward, findNext }) => w.find(text, { forward, findNext }));
+onUI('find-close', (w) => { w.stopFind(); w.hidePopups(); w.active?.wc.focus(); });
+
+// ------------------------------------------------------------------ IPC: popups (menu, suggestions, find, downloads)
+ipcMain.on('popup:action', (e, { kind, action, payload }) => {
+  const w = fromPopup(e); if (!w) return;
+  const t = w.active;
+  if (kind === 'suggest' && action === 'go') { w.hidePopups(); w.wc.send('ui:blur-omnibox'); w.navigate(payload.url); return; }
+  if (kind === 'find') {
+    if (action === 'find') w.find(payload.text, { forward: payload.forward, findNext: payload.findNext });
+    if (action === 'close') { w.stopFind(); w.hidePopups(); t?.wc.focus(); }
+    return;
+  }
+  if (kind === 'downloads') {
+    const d = downloads.find((x) => x.id === payload?.id);
+    if (action === 'open' && d && d.state === 'completed') shell.openPath(d.path);
+    if (action === 'show' && d) shell.showItemInFolder(d.path);
+    if (action === 'cancel' && d && d.state === 'progressing') d.item.cancel();
+    if (action === 'clear') { for (let i = downloads.length - 1; i >= 0; i--) if (downloads[i].state !== 'progressing') downloads.splice(i, 1); refreshAll(); w.updatePopup('downloads', { data: downloadList() }); }
+    return;
+  }
+  if (kind === 'menu') {
+    w.hidePopups();
+    switch (action) {
+      case 'new-tab': w.openTab('forge://newtab'); w.wc.send('ui:focus-omnibox'); break;
+      case 'new-window': ctx.openWindow({ private: false }); break;
+      case 'private-window': ctx.openWindow({ private: true }); break;
+      case 'bookmarks': w.openInternal('forge://bookmarks'); break;
+      case 'history': w.openInternal('forge://history'); break;
+      case 'downloads': w.wc.send('ui:open-downloads'); break;
+      case 'settings': w.openInternal('forge://settings'); break;
+      case 'about': w.openInternal('forge://about'); break;
+      case 'ask': w.toggleAsk(); break;
+      case 'find': w.wc.send('ui:open-find'); break;
+      case 'print': t?.wc.print(); break;
+      case 'devtools': t?.wc.toggleDevTools(); break;
+      case 'zoom-in': w.zoom(1); break;
+      case 'zoom-out': w.zoom(-1); break;
+      case 'zoom-reset': w.zoom(0); break;
+      case 'quit': app.quit(); break;
+      default: break;
+    }
+  }
+});
+ipcMain.on('popup:resize', (e, { kind, height }) => { const w = fromPopup(e); if (w) w.updatePopup(kind, { height }); });
+
+// ------------------------------------------------------------------ IPC: internal pages (forge://...)
+function onPage(channel, fn) {
+  ipcMain.handle('page:' + channel, async (e, arg) => {
+    const w = fromInternalPage(e);
+    if (!w) throw new Error('Not allowed');
+    return fn(w, arg, e);
+  });
+}
+const SETTING_KEYS = {
+  searchEngine: (v) => (ENGINES[v] ? v : null),
+  homepage: (v) => (/^(https?:\/\/|forge:\/\/newtab$)/.test(v) ? v : null),
+  theme: (v) => (['dark', 'light', 'system'].includes(v) ? v : null),
+  blockTrackers: (v) => (typeof v === 'boolean' ? v : null),
+  httpsUpgrade: (v) => (typeof v === 'boolean' ? v : null),
+  blockThirdPartyCookies: (v) => (typeof v === 'boolean' ? v : null),
+  sendGpc: (v) => (typeof v === 'boolean' ? v : null),
+  askBaseUrl: (v) => { try { const u = new URL(v); const local = ['localhost', '127.0.0.1'].includes(u.hostname); return (u.protocol === 'https:' || (local && u.protocol === 'http:')) ? u.origin : null; } catch (_) { return null; } },
+  askModel: (v) => (/^[\w.:-]{2,80}$/.test(v) ? v : null),
+};
+onPage('settings:get', () => ({ ...stores.settings.data, engines: Object.fromEntries(Object.entries(ENGINES).map(([k, v]) => [k, v.name])) }));
+onPage('settings:set', (w, patch) => {
+  for (const [k, v] of Object.entries(patch || {})) {
+    if (!SETTING_KEYS[k]) continue;
+    const ok = SETTING_KEYS[k](v);
+    if (ok !== null) stores.settings.data[k] = ok;
+  }
+  stores.settings.save();
+  if ('theme' in (patch || {})) { nativeTheme.themeSource = stores.settings.data.theme; for (const x of windows) x.applyTheme(); }
+  refreshAll();
+  return stores.settings.data;
+});
+onPage('info', () => ({ version: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome, platform: process.platform, trackerHosts: BLOCKLIST_COUNT, blockedTotal: stores.settings.data.trackersBlockedTotal, keyStorage: safeStorage.isEncryptionAvailable() ? 'keychain' : 'session' }));
+onPage('history:get', (w, { q = '', limit = 300 } = {}) => {
+  const s = String(q).toLowerCase();
+  return stores.history.data.filter((h) => !s || (h.title + ' ' + h.url).toLowerCase().includes(s)).slice(0, Math.min(1000, limit));
+});
+onPage('history:delete', (w, { urls, all } = {}) => {
+  if (all) stores.history.data = [];
+  else if (Array.isArray(urls)) { const set = new Set(urls); stores.history.data = stores.history.data.filter((h) => !set.has(h.url)); }
+  stores.history.save();
+  return true;
+});
+onPage('topsites', () => {
+  const by = new Map();
+  for (const h of stores.history.data) {
+    let o; try { o = new URL(h.url).origin; } catch (_) { continue; }
+    const r = by.get(o) || { url: o + '/', title: '', visits: 0 };
+    r.visits += h.visits || 1; if (!r.title && h.title && h.url === o + '/') r.title = h.title; by.set(o, r);
+  }
+  return [...by.values()].sort((a, b) => b.visits - a.visits).slice(0, 8).map((r) => ({ ...r, title: r.title || hostOf(r.url).replace(/^www\./, '') }));
+});
+onPage('bookmarks:get', () => stores.bookmarks.data);
+onPage('bookmarks:remove', (w, id) => { ctx.removeBookmark(id); return true; });
+onPage('data:clear', async (w, o = {}) => {
+  const ses = w.session;
+  if (o.history) { stores.history.data = []; stores.history.save(); }
+  if (o.cache) await ses.clearCache();
+  if (o.cookies) await ses.clearStorageData();
+  if (o.downloads) { for (let i = downloads.length - 1; i >= 0; i--) if (downloads[i].state !== 'progressing') downloads.splice(i, 1); }
+  if (o.counter) { stores.settings.data.trackersBlockedTotal = 0; stores.settings.save(); }
+  refreshAll();
+  return true;
+});
+onPage('nav:go', (w, url) => { w.navigate(String(url)); return true; });
+onPage('nav:open', (w, url) => { w.openTab(String(url)); return true; });
+onPage('nav:retry', (w, url) => { const t = w.active; if (t) t.load(String(url)); return true; });
+onPage('nav:allow-http', (w, url) => {
+  const u = new URL(url); allowedHttpHosts.add(u.hostname); typedHttp.add(url);
+  const t = w.active; if (t) t.load(url); return true;
+});
+onPage('nav:back', (w) => { w.goBack(); return true; });
+onPage('ask:has-key', () => ({ hasKey: !!getAskKey(), storage: safeStorage.isEncryptionAvailable() ? 'keychain' : 'session' }));
+onPage('ask:set-key', (w, key) => { const r = setAskKey(key); refreshAll(); return { hasKey: !!getAskKey(), ...r }; });
+onPage('ask:page', async (w) => { const c = await w.pageContext(); return { title: c.title, url: c.url, hasText: !!c.text, selection: !!c.selection }; });
+onPage('ask:close', (w) => { w.toggleAsk(false); return true; });
+onPage('ask:send', async (w, { id, messages, includePage }, e) => {
+  const send = (ev) => { if (!e.sender.isDestroyed()) e.sender.send('ask:event', { id, ...ev }); };
+  const ac = new AbortController(); asks.set(id, ac);
+  try {
+    const page = includePage ? await w.pageContext() : null;
+    await streamAnswer({
+      baseUrl: stores.settings.data.askBaseUrl, apiKey: getAskKey(), model: stores.settings.data.askModel,
+      messages, page, signal: ac.signal, onText: (text) => send({ type: 'text', text }),
+    });
+    send({ type: 'done' });
+  } catch (err) {
+    if (ac.signal.aborted) send({ type: 'done', aborted: true });
+    else send({ type: 'error', message: err && err.message ? err.message : 'Something went wrong.' });
+  } finally { asks.delete(id); }
+  return true;
+});
+onPage('ask:cancel', (w, id) => { const ac = asks.get(id); if (ac) ac.abort(); return true; });
+
+// ------------------------------------------------------------------ app lifecycle
+function buildAppMenu() {
+  if (!isMac) { Menu.setApplicationMenu(null); return; }
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' },
+  ]));
+}
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) { app.quit(); } else {
+  app.on('second-instance', (_e, argv) => {
+    const url = argv.slice(1).find((a) => /^(https?:\/\/|file:\/\/)/i.test(a));
+    const w = [...windows][0];
+    if (w) { if (w.win.isMinimized()) w.win.restore(); w.win.focus(); if (url) w.openTab(url); } else ctx.openWindow({ url });
+  });
+
+  app.on('web-contents-created', (_e, contents) => {
+    contents.on('will-attach-webview', (ev) => ev.preventDefault());
+  });
+
+  app.whenReady().then(() => {
+    stores = new Stores();
+    nativeTheme.themeSource = stores.settings.data.theme;
+    buildAppMenu();
+    const url = process.argv.slice(1).find((a) => /^(https?:\/\/|file:\/\/)/i.test(a));
+    ctx.openWindow({ url });
+    app.on('activate', () => { if (!windows.size) ctx.openWindow({}); });
+    nativeTheme.on('updated', () => { for (const w of windows) w.applyTheme(); });
+  });
+
+  app.on('window-all-closed', () => { if (!isMac) app.quit(); });
+  app.on('before-quit', () => { if (stores) stores.flushAll(); });
+}
+
+module.exports = { ctx };
