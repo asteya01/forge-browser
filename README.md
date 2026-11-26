@@ -10,7 +10,7 @@ Built on Chromium through Electron. Runs on Windows, macOS and Linux.
 - **Tracker blocking** for ads and analytics loaded from other sites, with a live counter per page
 - **HTTPS upgrade**: links to `http://` sites open the secure version first. If a site has no secure version, you decide whether to continue
 - Blocks third-party cookies, sends Global Privacy Control, asks before a site can use your camera, microphone or location
-- **Ask Forge**: a side panel (`Ctrl+Shift+A`) that answers questions about the page you are on, using your own Anthropic API key. Page text is only sent when the box is ticked, and your key is stored encrypted by your operating system
+- **Ask Forge**: a side panel (`Ctrl+Shift+A`) that answers questions about the page you are on. It uses Ollama on your own computer by default (no key, nothing leaves your machine), or your own Anthropic or OpenAI-compatible API key. Page text is only sent when the box is ticked, and keys are stored encrypted by your operating system
 
 Nothing is sent anywhere unless you use Ask. There is no account, sync or telemetry.
 
@@ -59,7 +59,7 @@ python3 test/e2e2.py     # menu, find, private window, shortcuts
 python3 test/mock_anthropic.py &   # then restart with FORGE_ASK_API_KEY=sk-ant-test123 and askBaseUrl set, and run test/ask_e2e.py
 ```
 
-## Known limits (0.1)
+## Known limits (0.1.1)
 
 - No extensions, sync, password manager or session restore yet
 - Builds are not code-signed

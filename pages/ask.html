@@ -7,7 +7,8 @@ html,body{height:100%;overflow:hidden}
 body{display:flex;flex-direction:column;font-size:14px;border-left:1px solid var(--line)}
 header{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
 header img{width:20px;height:20px}
-header b{font-weight:600;flex:1}
+header b{font-weight:600}
+.who{flex:1;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header button{border:0;background:none;width:30px;height:30px;border-radius:8px;color:var(--muted);cursor:pointer;font-size:15px}
 header button:hover{background:rgba(127,127,127,.2);color:var(--text)}
 #ctx{padding:8px 14px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
@@ -36,9 +37,9 @@ textarea:focus{outline:0;border-color:var(--ember);box-shadow:0 0 0 3px var(--em
 .dots::after{content:"…";animation:b 1s steps(3) infinite}@keyframes b{50%{opacity:.3}}
 </style></head>
 <body>
-<header><img src="forge://assets/logo.svg" alt=""><b>Ask Forge</b><button id="new" title="New chat" aria-label="New chat">↺</button><button id="close" title="Close" aria-label="Close panel">✕</button></header>
-<div id="setup" hidden><b>Add your Anthropic API key</b><p>Ask sends your question, and the page text if you allow it, straight from this computer to the Claude API. Your key is stored encrypted on this computer and never goes anywhere else.</p><div class="row2"><input type="password" id="key" placeholder="sk-ant-…" autocomplete="off" aria-label="API key"><button class="btn primary" id="saveKey">Save</button></div></div>
-<div id="main" hidden style="display:none;flex:1;min-height:0;flex-direction:column">
+<header><img src="forge://assets/logo.svg" alt=""><b>Ask Forge</b><span id="who" class="who"></span><button id="new" title="New chat" aria-label="New chat">↺</button><button id="close" title="Close" aria-label="Close panel">✕</button></header>
+<div id="setup" hidden><b>Add your <span id="setupName">API</span> key</b><p>Ask sends your question, and the page text if you allow it, straight from this computer to the AI service. Your key is stored encrypted on this computer and never goes anywhere else. You can also pick Ollama in Settings to run Ask on your own computer without a key.</p><div class="row2"><input type="password" id="key" placeholder="sk-ant-…" autocomplete="off" aria-label="API key"><button class="btn primary" id="saveKey">Save</button></div></div>
+<div id="main" style="display:none;flex:1;min-height:0;flex-direction:column">
   <div id="ctx"><label><input type="checkbox" id="inc" checked> <span id="ctxLabel">Use this page</span></label></div>
   <div id="log" aria-live="polite"></div>
   <form id="f"><textarea id="q" rows="1" placeholder="Ask about this page" aria-label="Your question"></textarea><button class="btn primary" id="send" type="submit">Send</button></form>

@@ -18,7 +18,7 @@ protocol.registerSchemesAsPrivileged([
 const { Stores } = require('./lib/store');
 const { ENGINES, resolveInput, siteOf, hostOf, isPrivateHost } = require('./lib/urls');
 const { isTrackerHost, count: BLOCKLIST_COUNT } = require('./lib/blocklist');
-const { streamAnswer } = require('./lib/ask');
+const { streamAnswer, listOllamaModels, PROVIDERS } = require('./lib/ask');
 const { BrowserWindowManager } = require('./lib/window');
 
 const isMac = process.platform === 'darwin';
@@ -31,7 +31,7 @@ const allowedHttpHosts = new Set();   // hosts the user chose to open over http
 const downloads = [];
 let privateCount = 0;
 let persistentSes = null;
-let memKey = null;                    // API key kept in memory when the system keychain is unavailable
+const memKeys = {};                   // API keys kept in memory when the system keychain is unavailable
 const asks = new Map();               // request id -> AbortController
 
 // ------------------------------------------------------------------ helpers the window code uses
@@ -80,7 +80,7 @@ const ctx = {
     const active = downloads.filter((d) => d.state === 'progressing').length;
     return { active, total: downloads.length };
   },
-  hasAskKey: () => !!getAskKey(),
+  hasAskKey: () => { const st = askStatus(); return !st.needsKey || st.hasKey; },
   openWindow({ private: priv = false, url } = {}) {
     const w = new BrowserWindowManager(ctx, { isPrivate: priv, firstUrl: url });
     windows.add(w);
@@ -110,25 +110,40 @@ function fromInternalPage(e) {
 }
 
 // ------------------------------------------------------------------ API key (kept encrypted when possible)
-function getAskKey() {
+function provider() { const p = stores.settings.data.askProvider; return PROVIDERS[p] ? p : 'ollama'; }
+function getAskKey(p = provider()) {
   if (process.env.FORGE_ASK_API_KEY) return process.env.FORGE_ASK_API_KEY;
-  if (memKey) return memKey;
-  const enc = stores.secrets.data.askKey;
+  if (memKeys[p]) return memKeys[p];
+  const enc = stores.secrets.data['askKey_' + p] || (p === 'anthropic' ? stores.secrets.data.askKey : null);
   if (enc && safeStorage.isEncryptionAvailable()) {
     try { return safeStorage.decryptString(Buffer.from(enc, 'base64')); } catch (_) { return null; }
   }
   return null;
 }
-function setAskKey(key) {
+function setAskKey(key, p = provider()) {
   key = String(key || '').trim();
-  if (!key) { memKey = null; delete stores.secrets.data.askKey; stores.secrets.save(); return { stored: 'none' }; }
+  const slot = 'askKey_' + p;
+  if (!key) { delete memKeys[p]; delete stores.secrets.data[slot]; if (p === 'anthropic') delete stores.secrets.data.askKey; stores.secrets.save(); return { stored: 'none' }; }
   if (safeStorage.isEncryptionAvailable()) {
-    stores.secrets.data.askKey = safeStorage.encryptString(key).toString('base64');
-    stores.secrets.save(); memKey = null;
+    stores.secrets.data[slot] = safeStorage.encryptString(key).toString('base64');
+    stores.secrets.save(); delete memKeys[p];
     return { stored: 'keychain' };
   }
-  memKey = key;                       // never written to disk unencrypted
+  memKeys[p] = key;                   // never written to disk unencrypted
   return { stored: 'session' };
+}
+function askConfig() {
+  const S = stores.settings.data; const p = provider();
+  const cfg = {
+    ollama: { baseUrl: S.askOllamaUrl, model: S.askOllamaModel },
+    anthropic: { baseUrl: S.askBaseUrl, model: S.askModel },
+    openai: { baseUrl: S.askOpenaiUrl, model: S.askOpenaiModel },
+  }[p];
+  return { provider: p, apiKey: getAskKey(p), ...cfg };
+}
+function askStatus() {
+  const p = provider(); const cfg = askConfig();
+  return { provider: p, label: PROVIDERS[p].label, model: cfg.model || (p === 'ollama' ? 'first installed model' : ''), needsKey: PROVIDERS[p].needsKey, hasKey: !!cfg.apiKey, storage: safeStorage.isEncryptionAvailable() ? 'keychain' : 'session' };
 }
 
 // ------------------------------------------------------------------ sessions: privacy rules, downloads, permissions
@@ -371,6 +386,9 @@ function onPage(channel, fn) {
     return fn(w, arg, e);
   });
 }
+function urlSetting(v, allowPrivate) {
+  try { const u = new URL(v); const local = ['localhost', '127.0.0.1'].includes(u.hostname) || (allowPrivate && isPrivateHost(u.hostname)); return (u.protocol === 'https:' || (local && u.protocol === 'http:')) ? u.origin : null; } catch (_) { return null; }
+}
 const SETTING_KEYS = {
   searchEngine: (v) => (ENGINES[v] ? v : null),
   homepage: (v) => (/^(https?:\/\/|forge:\/\/newtab$)/.test(v) ? v : null),
@@ -379,6 +397,11 @@ const SETTING_KEYS = {
   httpsUpgrade: (v) => (typeof v === 'boolean' ? v : null),
   blockThirdPartyCookies: (v) => (typeof v === 'boolean' ? v : null),
   sendGpc: (v) => (typeof v === 'boolean' ? v : null),
+  askProvider: (v) => (PROVIDERS[v] ? v : null),
+  askOllamaUrl: (v) => urlSetting(v, true),
+  askOllamaModel: (v) => (v === '' || /^[\w.:/-]{1,100}$/.test(v) ? v : null),
+  askOpenaiUrl: (v) => urlSetting(v, true),
+  askOpenaiModel: (v) => (v === '' || /^[\w.:/-]{1,100}$/.test(v) ? v : null),
   askBaseUrl: (v) => { try { const u = new URL(v); const local = ['localhost', '127.0.0.1'].includes(u.hostname); return (u.protocol === 'https:' || (local && u.protocol === 'http:')) ? u.origin : null; } catch (_) { return null; } },
   askModel: (v) => (/^[\w.:-]{2,80}$/.test(v) ? v : null),
 };
@@ -434,8 +457,13 @@ onPage('nav:allow-http', (w, url) => {
   const t = w.active; if (t) t.load(url); return true;
 });
 onPage('nav:back', (w) => { w.goBack(); return true; });
-onPage('ask:has-key', () => ({ hasKey: !!getAskKey(), storage: safeStorage.isEncryptionAvailable() ? 'keychain' : 'session' }));
-onPage('ask:set-key', (w, key) => { const r = setAskKey(key); refreshAll(); return { hasKey: !!getAskKey(), ...r }; });
+onPage('ask:has-key', () => askStatus());
+onPage('ask:set-key', (w, arg) => { const key = typeof arg === 'string' ? arg : arg && arg.key; const p = (arg && arg.provider && PROVIDERS[arg.provider]) ? arg.provider : provider(); const r = setAskKey(key, p); refreshAll(); return { ...askStatus(), hasKey: !!getAskKey(p), ...r }; });
+onPage('ask:models', async () => {
+  const S = stores.settings.data;
+  try { return { ok: true, models: await listOllamaModels(S.askOllamaUrl, getAskKey('ollama')) }; }
+  catch (e) { return { ok: false, error: e.message, models: [] }; }
+});
 onPage('ask:page', async (w) => { const c = await w.pageContext(); return { title: c.title, url: c.url, hasText: !!c.text, selection: !!c.selection }; });
 onPage('ask:close', (w) => { w.toggleAsk(false); return true; });
 onPage('ask:send', async (w, { id, messages, includePage }, e) => {
@@ -444,8 +472,7 @@ onPage('ask:send', async (w, { id, messages, includePage }, e) => {
   try {
     const page = includePage ? await w.pageContext() : null;
     await streamAnswer({
-      baseUrl: stores.settings.data.askBaseUrl, apiKey: getAskKey(), model: stores.settings.data.askModel,
-      messages, page, signal: ac.signal, onText: (text) => send({ type: 'text', text }),
+      cfg: askConfig(), messages, page, signal: ac.signal, onText: (text) => send({ type: 'text', text }),
     });
     send({ type: 'done' });
   } catch (err) {

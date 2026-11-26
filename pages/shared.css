@@ -37,3 +37,4 @@ input:focus,select:focus{border-color:var(--ember);outline:0;box-shadow:0 0 0 3p
 .row .x{width:30px;height:30px;border-radius:8px;border:0;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;font-size:16px;flex:none}
 .row .x:hover{background:rgba(127,127,127,.2);color:var(--text)}
 .empty{padding:40px 20px;text-align:center;color:var(--muted)}
+[hidden]{display:none!important}

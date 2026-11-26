@@ -48,9 +48,18 @@ section h2{font-size:15px;font-weight:600;margin-bottom:10px}
 </div></section>
 
 <section><h2>Ask Forge</h2><div class="card">
-  <div class="set"><div class="l"><b>Anthropic API key</b><small id="keyState">Ask uses your own key. It is stored encrypted on this computer.</small></div><input type="password" id="key" placeholder="sk-ant-…" autocomplete="off" style="width:240px" aria-label="API key"><button class="btn" id="saveKey">Save</button></div>
-  <div class="set"><div class="l"><b>Model</b></div><input type="text" id="askModel" aria-label="Model" spellcheck="false"></div>
-  <div class="set"><div class="l"><b>API address</b><small>Must start with https://</small></div><input type="text" id="askBaseUrl" aria-label="API address" spellcheck="false"></div>
+  <div class="set"><div class="l"><b>AI provider</b><small>Ollama runs on your own computer and needs no key.</small></div><select id="askProvider" aria-label="AI provider"><option value="ollama">Ollama (on this computer)</option><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI-compatible</option></select></div>
+
+  <div class="set prov" data-p="ollama"><div class="l"><b>Ollama address</b><small id="ollamaState">Usually http://localhost:11434</small></div><input type="text" id="askOllamaUrl" aria-label="Ollama address" spellcheck="false"></div>
+  <div class="set prov" data-p="ollama"><div class="l"><b>Model</b><small>Leave empty to use the first model you have installed.</small></div><input type="text" id="askOllamaModel" list="ollamaModels" aria-label="Ollama model" spellcheck="false" placeholder="e.g. llama3.2"><datalist id="ollamaModels"></datalist><button class="btn" id="checkOllama">Check</button></div>
+
+  <div class="set prov" data-p="anthropic"><div class="l"><b>Model</b></div><input type="text" id="askModel" aria-label="Claude model" spellcheck="false"></div>
+  <div class="set prov" data-p="anthropic"><div class="l"><b>API address</b><small>Must start with https://</small></div><input type="text" id="askBaseUrl" aria-label="API address" spellcheck="false"></div>
+
+  <div class="set prov" data-p="openai"><div class="l"><b>Model</b></div><input type="text" id="askOpenaiModel" aria-label="Model" spellcheck="false" placeholder="e.g. gpt-4o-mini"></div>
+  <div class="set prov" data-p="openai"><div class="l"><b>API address</b><small>Any service with an OpenAI-style API. Must start with https://</small></div><input type="text" id="askOpenaiUrl" aria-label="API address" spellcheck="false"></div>
+
+  <div class="set prov" data-p="anthropic openai"><div class="l"><b>API key</b><small id="keyState"></small></div><input type="password" id="key" placeholder="Paste key" autocomplete="off" style="width:240px" aria-label="API key"><button class="btn" id="saveKey">Save</button></div>
 </div><div class="msg" id="askMsg" role="status"></div></section>
 </div>
 <script src="forge://pages/shared.js"></script>

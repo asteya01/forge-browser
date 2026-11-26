@@ -19,8 +19,11 @@
   }
   async function refreshStatus() {
     const st = await forge.askStatus();
-    $('#setup').hidden = st.hasKey; $('#main').style.display = st.hasKey ? 'flex' : 'none';
-    if (st.hasKey) { const p = await forge.askPage(); $('#ctxLabel').textContent = p.hasText ? 'Use this page: ' + (p.title || p.url).slice(0, 60) : 'This page has no readable text'; $('#inc').disabled = !p.hasText; $('#inc').checked = p.hasText && !userOff; }
+    const ready = !st.needsKey || st.hasKey;
+    $('#setup').hidden = ready; $('#main').style.display = ready ? 'flex' : 'none';
+    $('#who').textContent = st.label + (st.model ? ' · ' + st.model : '');
+    $('#setupName').textContent = st.label;
+    if (ready) { const p = await forge.askPage(); $('#ctxLabel').textContent = p.hasText ? 'Use this page: ' + (p.title || p.url).slice(0, 60) : 'This page has no readable text'; $('#inc').disabled = !p.hasText; $('#inc').checked = p.hasText && !userOff; }
   }
   async function submit(text) {
     text = (text || '').trim(); if (!text || busy) return;
@@ -48,7 +51,7 @@
   q.addEventListener('input', () => { q.style.height = 'auto'; q.style.height = Math.min(140, q.scrollHeight) + 'px'; });
   $('#new').addEventListener('click', () => { if (busy) forge.askCancel(busy); convo = []; empty(); });
   $('#close').addEventListener('click', () => forge.askClose());
-  $('#saveKey').addEventListener('click', async () => { await forge.askSetKey($('#key').value); $('#key').value = ''; refreshStatus(); });
+  $('#saveKey').addEventListener('click', async () => { await forge.askSetKey($('#key').value, (await forge.askStatus()).provider); $('#key').value = ''; refreshStatus(); });
   forge.onAskVisible((v) => { if (v) { refreshStatus().then(() => q.focus()); } });
   forge.onAskPrefill((p) => { refreshStatus().then(() => { q.value = p.text; q.focus(); q.dispatchEvent(new Event('input')); }); });
   empty(); refreshStatus();
