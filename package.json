@@ -1,7 +1,7 @@
 {
   "name": "forge-browser",
   "productName": "Forge Browser",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Forge Browser: a private, fast browser with Forge built in. Forge ahead.",
   "main": "main.js",
   "license": "MIT",

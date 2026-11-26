@@ -16,6 +16,7 @@ if (location.protocol === 'forge:') {
     shortcuts: () => call('shortcuts:get'),
     addShortcut: (o) => call('shortcuts:add', o),
     removeShortcut: (url) => call('shortcuts:remove', url),
+    pickBackground: () => call('bg:pick'),
     themeGallery: () => call('theme:gallery'),
     onTheme: (cb) => ipcRenderer.on('theme', (_e, t) => cb(t)),
     getBookmarks: () => call('bookmarks:get'),

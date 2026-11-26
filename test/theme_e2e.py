@@ -46,6 +46,12 @@ with sync_playwright() as p:
     check('effects off sets data-fx everywhere', ui.evaluate("document.documentElement.dataset.fx") == 'off' and nt.evaluate("document.documentElement.dataset.fx") == 'off')
     st.click('#font button[data-v=sans]'); ui.wait_for_timeout(500)
     check('sans headline font applies', st.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--serif').includes('Geist')"))
+    st.click('.bgcard[data-v=sunset]'); ui.wait_for_timeout(700)
+    check('background choice paints the new tab', 'linear-gradient' in nt.evaluate("document.getElementById('bg').style.background") and nt.evaluate("document.documentElement.classList.contains('tone-dark')"))
+    st.click('.bgcard[data-v=dawn]'); ui.wait_for_timeout(500)
+    check('light background switches text tone', nt.evaluate("document.documentElement.classList.contains('tone-light')"))
+    st.click('.bgcard[data-v=none]'); ui.wait_for_timeout(500)
+    check('plain background clears it', nt.evaluate("document.getElementById('bg').style.background") == '')
     st.click('#resetLook'); ui.wait_for_timeout(800)
     check('reset returns to the Forge theme', st.evaluate("document.querySelector('.tcard[aria-checked=true]').dataset.v") == 'forge' and ui.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()") == '#ff7a1a')
     # cost of the new tab page: frames drawn per second and main-thread busyness

@@ -1,5 +1,14 @@
 (async () => {
   const s = await forge.getSettings();
+  const applyBg = (st) => {
+    const css = bgCss(st); const tone = bgTone(st); const r = document.documentElement;
+    $('#bg').style.background = css ? css + ',var(--bg1)' : '';
+    r.classList.toggle('hasbg', !!css);
+    r.classList.toggle('tone-dark', tone === 'dark'); r.classList.toggle('tone-light', tone === 'light');
+    $('#bg').classList.toggle('drift', !!css && !['grid', 'dots', 'image'].includes(st.newtabBg));
+  };
+  applyBg(s);
+  forge.onTheme(async () => applyBg(await forge.getSettings()));
   $('#eng').textContent = s.engines[s.searchEngine];
   $('#f').addEventListener('submit', (e) => { e.preventDefault(); const v = $('#q').value.trim(); if (v) forge.go(v); });
 

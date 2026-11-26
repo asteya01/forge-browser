@@ -1,5 +1,5 @@
 (async () => {
-  renderNav('settings', [['appearance', 'Themes'], ['customize', 'Customize'], ['general', 'General'], ['privacy', 'Privacy'], ['data', 'Clear data'], ['ask', 'Ask Forge']]);
+  renderNav('settings', [['appearance', 'Themes'], ['customize', 'Customize'], ['background', 'Background'], ['general', 'General'], ['privacy', 'Privacy'], ['data', 'Clear data'], ['ask', 'Ask Forge']]);
   const s = await forge.getSettings();
   const eng = $('#searchEngine');
   eng.innerHTML = Object.entries(s.engines).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
@@ -35,6 +35,30 @@
   $('#fx').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; cur.fx = b.dataset.v; paint(); apply({ effects: cur.fx }); });
   $('#resetLook').addEventListener('click', () => { Object.assign(cur, { preset: 'forge', accent: '', tint: '', fx: 'lite', font: 'serif' }); paint(); apply({ themePreset: 'forge', themeAccent: '', themeTint: '', effects: 'lite', fontStyle: 'serif' }); });
   paint();
+
+  // ---- new tab background
+  const bgCur = { id: s.newtabBg || 'none', file: s.newtabBgFile || '', v: s.newtabBgVersion || 0, dim: s.newtabBgDim ?? 35 };
+  const bgBox = $('#bgs');
+  const bgDraw = () => {
+    const pic = bgCur.file ? `background:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),url('forge://userbg/?v=${bgCur.v}') center/cover` : '';
+    bgBox.innerHTML = BACKGROUNDS.map((b) => `<button class="bgcard" role="radio" data-v="${b.id}" aria-checked="${bgCur.id === b.id}"><span class="bp" style="background:${b.css ? b.css + ',var(--bg1)' : 'var(--bg1)'}"></span>${esc(b.name)}</button>`).join('')
+      + `<button class="bgcard" role="radio" data-v="image" aria-checked="${bgCur.id === 'image'}"><span class="bp" style="${pic}">${bgCur.file ? '' : ICONS.plus}</span>${bgCur.file ? 'Your picture' : 'Choose a picture'}</button>`;
+    $('#dimRow').hidden = !(bgCur.id === 'image' && bgCur.file);
+    $('#dim').value = bgCur.dim;
+  };
+  bgDraw();
+  bgBox.addEventListener('click', async (e) => {
+    const b = e.target.closest('.bgcard'); if (!b) return;
+    if (b.dataset.v === 'image') {
+      if (bgCur.file && bgCur.id !== 'image') { bgCur.id = 'image'; bgDraw(); await forge.setSettings({ newtabBg: 'image' }); return; }
+      const r = await forge.pickBackground();
+      if (r.ok) { const n = await forge.getSettings(); Object.assign(bgCur, { id: 'image', file: n.newtabBgFile, v: n.newtabBgVersion }); bgDraw(); $('#bgMsg').textContent = ''; }
+      else if (r.error) $('#bgMsg').textContent = r.error;
+      return;
+    }
+    bgCur.id = b.dataset.v; bgDraw(); await forge.setSettings({ newtabBg: bgCur.id });
+  });
+  let dt; $('#dim').addEventListener('input', (e) => { bgCur.dim = Number(e.target.value); clearTimeout(dt); dt = setTimeout(() => forge.setSettings({ newtabBgDim: bgCur.dim }), 80); });
   forge.info().then((i) => { if (i.platform === 'linux') $('#sysbarRow').hidden = false; });
   for (const k of ['systemTitleBar', 'blockTrackers', 'httpsUpgrade', 'blockThirdPartyCookies', 'sendGpc']) { const e = $('#' + k); e.checked = !!s[k]; e.addEventListener('change', () => save(k, e.checked)); }
 

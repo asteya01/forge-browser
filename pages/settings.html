@@ -32,6 +32,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 .seg{display:inline-flex;padding:3px;border-radius:12px;background:var(--bg1);border:1px solid var(--line)}
 .seg button{border:0;background:none;padding:7px 16px;border-radius:9px;font-weight:500;color:var(--muted);cursor:pointer}
 .seg button[aria-checked=true]{background:var(--accent-grad);color:var(--accent-ink);font-weight:600}
+.bgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+.bgcard{display:flex;flex-direction:column;gap:8px;padding:6px 6px 9px;border-radius:14px;border:2px solid var(--line);background:var(--bg1);cursor:pointer;font-weight:500;text-align:left;font-size:13.5px;color:var(--text);transition:border-color .15s,transform .12s}
+.bgcard:hover{transform:translateY(-2px)}
+.bgcard[aria-checked=true]{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.bgcard .bp{display:block;height:74px;border-radius:9px;box-shadow:inset 0 0 0 1px rgba(128,128,128,.25);background-color:var(--bg1);display:grid;place-items:center;color:var(--muted)}
+.bgcard .bp svg.i{width:24px;height:24px}
 @media (max-width:560px){.themes{grid-template-columns:1fr}}
 </style></head>
 <body><div class="shell"><nav class="side" id="nav"></nav><main class="content">
@@ -45,6 +51,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
   <div class="set"><div class="l"><b>Headline font</b><small>Fraunces gives titles character. Sans keeps everything clean and simple.</small></div><div class="seg" id="font" role="radiogroup" aria-label="Headline font"><button role="radio" data-v="serif">Serif</button><button role="radio" data-v="sans">Sans</button></div></div>
   <div class="set"><div class="l"><b>Motion and effects</b><small id="fxNote"></small></div><div class="seg" id="fx" role="radiogroup" aria-label="Motion and effects"><button role="radio" data-v="full">Full</button><button role="radio" data-v="lite">Light</button><button role="radio" data-v="off">Off</button></div></div>
   <div class="set"><div class="l"><b>Reset appearance</b><small>Back to the Forge theme with default colors.</small></div><button class="btn" id="resetLook" type="button">Reset</button></div>
+</div></section>
+
+<section id="background"><h2>New tab background</h2><div class="card" style="padding:18px">
+  <div class="bgs" id="bgs" role="radiogroup" aria-label="New tab background"></div>
+  <div class="set" id="dimRow" hidden style="padding:16px 0 0;border:0"><div class="l"><b>Picture dimming</b><small>Darkens your picture so text stays readable.</small></div><input type="range" id="dim" min="0" max="85" step="1" aria-label="Picture dimming" style="background:linear-gradient(90deg,#fff,#000)"></div>
+  <div class="status" id="bgMsg" role="status"></div>
 </div></section>
 
 <section id="general"><h2>General</h2><div class="card">
@@ -87,4 +99,5 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 
 </main></div>
 <script src="forge://pages/shared.js"></script>
+<script src="forge://pages/bg.js"></script>
 <script src="forge://pages/settings.js"></script></body></html>

@@ -265,7 +265,14 @@ function uniquePath(dir, name) {
 function setupSession(ses, isPrivate) {
   ses.setUserAgent(ses.getUserAgent().replace(/\sElectron\/\S+/, '').replace(/\sForge-?Browser\/\S+/i, ''));
   ses.protocol.handle('forge', (req) => {
-    const file = internalFile(new URL(req.url));
+    const reqUrl = new URL(req.url);
+    if (reqUrl.hostname === 'userbg') {                     // the picture the user chose for the new tab
+      const f = stores.settings.data.newtabBgFile;
+      const full = f && /^newtab-bg\.(png|jpe?g|webp|gif|avif)$/i.test(f) ? path.join(app.getPath('userData'), f) : null;
+      if (!full || !fs.existsSync(full)) return new Response('Not found', { status: 404 });
+      return net.fetch(pathToFileURL(full).toString());
+    }
+    const file = internalFile(reqUrl);
     if (!file || !fs.existsSync(file)) return new Response('Not found', { status: 404 });
     if (file.endsWith('.html')) {
       // hand the page its theme before it paints, so there is no colour flash
@@ -502,6 +509,8 @@ const SETTING_KEYS = {
   themeAccent: (v) => (v === '' || /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null),
   themeTint: (v) => (v === '' ? '' : (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 360 ? Math.round(Number(v)) : null)),
   effects: (v) => (['full', 'lite', 'off'].includes(v) ? v : null),
+  newtabBg: (v) => (v === 'image' || /^[a-z0-9-]{1,24}$/.test(v) ? v : null),
+  newtabBgDim: (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 85 ? Math.round(Number(v)) : null),
   fontStyle: (v) => (['serif', 'sans'].includes(v) ? v : null),
   shortcuts: (v) => (Array.isArray(v) && v.length <= 24 && v.every((x) => x && /^https?:\/\//.test(x.url) && String(x.url).length < 500) ? v.map((x) => ({ url: String(x.url), title: String(x.title || '').slice(0, 60) })) : null),
   hiddenSites: (v) => (Array.isArray(v) && v.length <= 200 && v.every((x) => typeof x === 'string' && x.length < 300) ? v : null),
@@ -526,9 +535,25 @@ onPage('settings:set', (w, patch) => {
     if (ok !== null) stores.settings.data[k] = ok;
   }
   stores.settings.save();
-  if (['themePreset', 'themeAccent', 'themeTint', 'effects', 'fontStyle'].some((k) => k in (patch || {}))) applyThemeEverywhere();
+  if (['themePreset', 'themeAccent', 'themeTint', 'effects', 'fontStyle', 'newtabBg', 'newtabBgDim'].some((k) => k in (patch || {}))) applyThemeEverywhere();
   refreshAll();
   return stores.settings.data;
+});
+onPage('bg:pick', async (w) => {
+  const parent = w ? w.win : undefined;
+  const r = await dialog.showOpenDialog(parent, { title: 'Choose a background picture', properties: ['openFile'], filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif'] }] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false };
+  const src = r.filePaths[0];
+  const ext = path.extname(src).toLowerCase();
+  if (!/^\.(png|jpe?g|webp|gif|avif)$/.test(ext)) return { ok: false, error: 'Pick a PNG, JPG, WebP, GIF or AVIF picture.' };
+  if (fs.statSync(src).size > 25 * 1024 * 1024) return { ok: false, error: 'That picture is larger than 25 MB.' };
+  const S = stores.settings.data;
+  if (S.newtabBgFile) { try { fs.unlinkSync(path.join(app.getPath('userData'), S.newtabBgFile)); } catch (_) { /* old one gone */ } }
+  const name = 'newtab-bg' + ext;
+  fs.copyFileSync(src, path.join(app.getPath('userData'), name));
+  S.newtabBgFile = name; S.newtabBg = 'image'; S.newtabBgVersion = Date.now();
+  stores.settings.save(); applyThemeEverywhere();
+  return { ok: true };
 });
 onPage('theme:gallery', () => ({ ...THEMES.gallery(), current: themeInfo() }));
 onPage('stats', () => ({ blocked: stores.settings.data.trackersBlockedTotal || 0, upgraded: stores.settings.data.httpsUpgradedTotal || 0, bookmarks: stores.bookmarks.data.length, history: stores.history.data.length }));
