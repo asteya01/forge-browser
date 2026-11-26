@@ -8,7 +8,8 @@
     const e = $('#' + k); e.value = s[k] || '';
     e.addEventListener('change', async () => { const r = await save(k, e.value.trim()); e.value = r[k] || ''; if (k === 'askOllamaUrl') checkOllama(); });
   }
-  for (const k of ['blockTrackers', 'httpsUpgrade', 'blockThirdPartyCookies', 'sendGpc']) { const e = $('#' + k); e.checked = !!s[k]; e.addEventListener('change', () => save(k, e.checked)); }
+  forge.info().then((i) => { if (i.platform === 'linux') $('#sysbarRow').hidden = false; });
+  for (const k of ['systemTitleBar', 'blockTrackers', 'httpsUpgrade', 'blockThirdPartyCookies', 'sendGpc']) { const e = $('#' + k); e.checked = !!s[k]; e.addEventListener('change', () => save(k, e.checked)); }
 
   const prov = $('#askProvider'); prov.value = s.askProvider;
   const showProv = () => document.querySelectorAll('.prov').forEach((n) => { n.hidden = !n.dataset.p.split(' ').includes(prov.value); });

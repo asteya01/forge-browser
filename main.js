@@ -94,13 +94,13 @@ function managerFor(sender) {
   for (const w of windows) {
     if (w.wc.id === sender.id || w.ask.webContents.id === sender.id) return w;
     if (w.tabs.some((t) => t.wc.id === sender.id)) return w;
-    for (const p of w.popups.values()) if (!p.win.isDestroyed() && p.win.webContents.id === sender.id) return w;
+    for (const p of w.popups.values()) if (!p.isDestroyed() && p.webContents.id === sender.id) return w;
   }
   return null;
 }
 function fromUI(e) { const w = [...windows].find((x) => x.wc.id === e.sender.id); return w || null; }
 function fromPopup(e) {
-  for (const w of windows) for (const p of w.popups.values()) if (!p.win.isDestroyed() && p.win.webContents.id === e.sender.id) return w;
+  for (const w of windows) for (const p of w.popups.values()) if (!p.isDestroyed() && p.webContents.id === e.sender.id) return w;
   return null;
 }
 function fromInternalPage(e) {
@@ -298,8 +298,9 @@ onUI('stop', (w) => w.active && w.active.wc.stop());
 onUI('toggle-bookmark', (w) => w.toggleBookmark());
 onUI('toggle-ask', (w) => w.toggleAsk());
 onUI('hide-popups', (w) => w.hidePopups());
-onUI('suggest-select', (w, i) => { const p = w.popups.get('suggest'); if (p && !p.win.isDestroyed()) p.win.webContents.send('popup:select', i); });
+onUI('suggest-select', (w, i) => { const p = w.popups.get('suggest'); if (p && !p.isDestroyed()) p.webContents.send('popup:select', i); });
 onUI('open-menu', (w, rect) => {
+  if (w.togglesClosed('menu')) return;
   const t = w.active;
   w.showPopup('menu', { x: rect.right - 264, y: rect.bottom + 6, width: 264, height: 520, data: { zoom: t ? Math.round(t.wc.getZoomFactor() * 100) : 100, isPrivate: w.isPrivate, mac: isMac } });
 });
@@ -307,6 +308,7 @@ onUI('open-find', (w, rect) => {
   w.showPopup('find', { x: rect.right - 360, y: rect.bottom + 6, width: 352, height: 48, data: {} });
 });
 onUI('open-downloads', (w, rect) => {
+  if (w.togglesClosed('downloads')) return;
   w.showPopup('downloads', { x: rect.right - 380, y: rect.bottom + 6, width: 380, height: Math.min(460, 96 + Math.max(1, downloads.length) * 64), data: downloadList() });
 });
 onUI('tab-menu', (w, id) => {
@@ -325,10 +327,10 @@ onUI('tab-menu', (w, id) => {
 ipcMain.handle('ui:suggest', async (e, { text, rect }) => {
   const w = fromUI(e); if (!w) return [];
   const list = suggestions(text);
-  if (!list.length) { w.hidePopups('find'); const p = w.popups.get('suggest'); if (p && !p.win.isDestroyed()) p.win.hide(); return []; }
+  if (!list.length) { w.hidePopups('find'); const p = w.popups.get('suggest'); if (p && !p.isDestroyed()) p.hide(); return []; }
   const h = Math.min(8, list.length) * 40 + 12;
   const p = w.popups.get('suggest');
-  if (p && !p.win.isDestroyed() && p.win.isVisible()) w.updatePopup('suggest', { height: h, data: { list, selected: -1 } });
+  if (p && !p.isDestroyed() && p.isVisible()) w.updatePopup('suggest', { height: h, data: { list, selected: -1 } });
   else await w.showPopup('suggest', { x: rect.x, y: rect.y + rect.h + 4, width: rect.w, height: h, data: { list, selected: -1 }, focus: false });
   return list;
 });
@@ -356,7 +358,7 @@ ipcMain.on('popup:action', (e, { kind, action, payload }) => {
   if (kind === 'menu') {
     w.hidePopups();
     switch (action) {
-      case 'new-tab': w.openTab('forge://newtab'); w.wc.send('ui:focus-omnibox'); break;
+      case 'new-tab': w.openTab('forge://newtab'); w.wc.focus(); w.wc.send('ui:focus-omnibox'); break;
       case 'new-window': ctx.openWindow({ private: false }); break;
       case 'private-window': ctx.openWindow({ private: true }); break;
       case 'bookmarks': w.openInternal('forge://bookmarks'); break;
@@ -393,6 +395,7 @@ const SETTING_KEYS = {
   searchEngine: (v) => (ENGINES[v] ? v : null),
   homepage: (v) => (/^(https?:\/\/|forge:\/\/newtab$)/.test(v) ? v : null),
   theme: (v) => (['dark', 'light', 'system'].includes(v) ? v : null),
+  systemTitleBar: (v) => (typeof v === 'boolean' ? v : null),
   blockTrackers: (v) => (typeof v === 'boolean' ? v : null),
   httpsUpgrade: (v) => (typeof v === 'boolean' ? v : null),
   blockThirdPartyCookies: (v) => (typeof v === 'boolean' ? v : null),

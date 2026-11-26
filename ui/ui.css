@@ -85,3 +85,4 @@ body.fullscreen .tabstrip{padding-right:8px}
 
 body.private .strip-fill::before{content:"Private";display:inline-block;margin:0 0 0 10px;align-self:center;position:relative;top:-4px;padding:3px 10px;border-radius:999px;background:var(--ember-soft);color:var(--accent);font-weight:600;font-size:12px}
 .strip-fill{display:flex;align-items:center}
+body.sysbar .tabstrip{padding-left:8px;padding-right:8px}

@@ -56,10 +56,11 @@ test/start.sh            # starts a virtual display and the browser
 python3 test/server.py & # local test pages and a fake tracker
 python3 test/e2e.py      # tabs, navigation, blocking, HTTPS fallback, bookmarks, history, downloads, settings
 python3 test/e2e2.py     # menu, find, private window, shortcuts
+python3 test/typing_e2e.py # address bar typing with real key presses
 python3 test/mock_anthropic.py &   # then restart with FORGE_ASK_API_KEY=sk-ant-test123 and askBaseUrl set, and run test/ask_e2e.py
 ```
 
-## Known limits (0.1.1)
+## Known limits (0.1.2)
 
 - No extensions, sync, password manager or session restore yet
 - Builds are not code-signed

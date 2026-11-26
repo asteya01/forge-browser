@@ -112,7 +112,7 @@
     el.reload.title = t && t.loading ? 'Stop loading (Esc)' : 'Reload (Ctrl+R)';
     el.reload.setAttribute('aria-label', t && t.loading ? 'Stop loading' : 'Reload');
     el.progress.classList.toggle('on', !!(t && t.loading));
-    if (!editing) el.url.value = prettyUrl(t ? t.url : '');
+    if (!editing && document.activeElement !== el.url) el.url.value = prettyUrl(t ? t.url : '');
     const u = t ? t.url : '';
     let ic = ICON.globe; let cls = ''; let tip = '';
     if (/^https:/i.test(u)) { ic = ICON.lock; cls = 'good'; tip = 'Connection is secure'; }
@@ -135,10 +135,12 @@
   api.on('state', (s) => {
     Object.assign(state, s);
     document.body.classList.add(s.platform === 'darwin' ? 'mac' : (s.platform === 'win32' ? 'win' : 'linux'));
+    document.body.classList.toggle('sysbar', !!s.systemBar);
     el.url.placeholder = `Search ${s.engine} or enter address`;
     renderTabs(); renderToolbar();
   });
   api.on('focus-omnibox', () => { el.url.focus(); el.url.select(); });
+  api.on('escape', () => { if (document.activeElement === el.url) { el.url.blur(); editing = false; renderToolbar(); } });
   api.on('blur-omnibox', () => { editing = false; el.url.blur(); renderToolbar(); });
   api.on('open-find', () => api.openFind(rectOf(el.omni.parentElement)));
   api.on('open-downloads', () => api.openDownloads(rectOf(el.omni.parentElement)));
@@ -146,8 +148,10 @@
   // ------------------------------------------------------------ address bar
   let suggestTimer;
   const closeSuggest = () => { sugg = { list: [], sel: -1 }; el.url.setAttribute('aria-expanded', 'false'); api.hidePopups(); };
-  el.url.addEventListener('focus', () => { editing = true; setTimeout(() => el.url.select(), 0); });
-  el.url.addEventListener('blur', () => { setTimeout(() => { editing = false; renderToolbar(); }, 120); });
+  let justFocused = false;
+  el.url.addEventListener('focus', () => { editing = true; justFocused = true; el.url.select(); });
+  el.url.addEventListener('mouseup', (e) => { if (justFocused) { e.preventDefault(); justFocused = false; } });
+  el.url.addEventListener('blur', () => { setTimeout(() => { if (document.activeElement === el.url) return; editing = false; renderToolbar(); }, 120); });
   el.url.addEventListener('input', () => {
     clearTimeout(suggestTimer);
     const text = el.url.value;
@@ -166,7 +170,7 @@
       sugg.sel = e.key === 'ArrowDown' ? (sugg.sel + 1) % n : (sugg.sel - 1 + n) % n;
       api.suggestSelect(sugg.sel);
     } else if (e.key === 'Escape') {
-      editing = false; closeSuggest(); renderToolbar(); el.url.blur();
+      closeSuggest(); el.url.blur(); editing = false; renderToolbar();
     }
   });
   el.omni.addEventListener('submit', (e) => {
@@ -174,9 +178,8 @@
     const pick = sugg.sel >= 0 ? sugg.list[sugg.sel] : null;
     const text = pick ? pick.url : el.url.value;
     clearTimeout(suggestTimer);
-    closeSuggest(); editing = false;
-    api.navigate(text);
-    el.url.blur();
+    closeSuggest(); api.navigate(text);
+    el.url.blur(); editing = false;
   });
 
   // ------------------------------------------------------------ buttons
@@ -190,7 +193,7 @@
   el.downloads.addEventListener('click', () => api.openDownloads(rectOf(el.downloads)));
   el.tabs.addEventListener('dblclick', () => {});
   document.querySelector('.strip-fill').addEventListener('dblclick', () => api.newTab());
-  document.addEventListener('mousedown', () => { if (!sugg.list.length) return; }, true);
-  window.addEventListener('blur', () => {});
+  // a click anywhere else on the toolbar closes open popups (menu, suggestions, find)
+  document.addEventListener('mousedown', (e) => { if (!e.target.closest('#omni, #menu, #downloads')) api.hidePopups(); }, true);
   api.ready();
 })();
