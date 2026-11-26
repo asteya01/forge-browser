@@ -27,15 +27,16 @@ function zipDir(dir, zipPath) {
   execFileSync('zip', ['-q', '-r', '-y', zipPath, path.basename(dir)], { cwd: path.dirname(dir) });
 }
 async function runtime(platform, arch) {
-  if (platform === 'linux') return null;
   const { downloadArtifact } = await import('@electron/get');
   return downloadArtifact({ version: ELECTRON, artifactName: 'electron', platform, arch });
 }
 
-async function linux() {
-  const name = `forge-browser-${VERSION}-linux-x64`;
+async function linux(arch = 'x64') {
+  const name = `forge-browser-${VERSION}-linux-${arch}`;
   const dir = path.join(OUT, name);
-  rm(dir); fs.cpSync(path.join(ROOT, 'node_modules/electron/dist'), dir, { recursive: true });
+  rm(dir);
+  if (arch === process.arch || (arch === 'x64' && process.arch === 'x64')) fs.cpSync(path.join(ROOT, 'node_modules/electron/dist'), dir, { recursive: true });
+  else unzip(await runtime('linux', arch), dir);
   fs.renameSync(path.join(dir, 'electron'), path.join(dir, 'forge-browser-bin'));
   rm(path.join(dir, 'resources/default_app.asar'));
   copyApp(path.join(dir, 'resources/app'));
@@ -69,7 +70,7 @@ Terminal=false
 Categories=Network;WebBrowser;
 MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
 `);
-  fs.writeFileSync(path.join(dir, 'README.txt'), `Forge Browser ${VERSION} (Linux, 64-bit)
+  fs.writeFileSync(path.join(dir, 'README.txt'), `Forge Browser ${VERSION} (Linux, ${arch === 'arm64' ? 'ARM 64-bit' : 'Intel/AMD 64-bit'})
 
 Run:   ./forge-browser
 No install needed. Move this folder anywhere you like.
@@ -117,7 +118,7 @@ async function darwin(arch) {
 
 (async () => {
   const want = process.argv.slice(2);
-  const all = { 'linux-x64': linux, 'win32-x64': win32, 'darwin-arm64': () => darwin('arm64'), 'darwin-x64': () => darwin('x64') };
+  const all = { 'linux-x64': () => linux('x64'), 'linux-arm64': () => linux('arm64'), 'win32-x64': win32, 'darwin-arm64': () => darwin('arm64'), 'darwin-x64': () => darwin('x64') };
   fs.mkdirSync(OUT, { recursive: true });
   for (const k of (want.length ? want : Object.keys(all))) {
     if (!all[k]) throw new Error('unknown target ' + k);
