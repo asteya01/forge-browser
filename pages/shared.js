@@ -8,7 +8,7 @@ window.ago = (t) => {
   return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
 };
 // each site gets its own stable colour so lists are easy to scan
-window.tileColor = (u) => { let h = 0; const s = hostOf(u); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return `linear-gradient(135deg,hsl(${h} 70% 52%),hsl(${(h + 40) % 360} 70% 42%))`; };
+window.tileColor = (u) => { let h = 0; const s = hostOf(u); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return `hsl(${h} 38% 40%)`; };
 window.favTile = (u, icon) => icon
   ? `<span class="favicon" style="background:var(--bg3)"><img src="${esc(icon)}" alt=""></span>`
   : `<span class="favicon" style="background:${tileColor(u)}">${esc(letter(u))}</span>`;

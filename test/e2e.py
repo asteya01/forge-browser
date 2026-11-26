@@ -153,7 +153,7 @@ with sync_playwright() as p:
 
     # about
     go('forge://about'); ap = tabpage('forge://about'); time.sleep(.8)
-    check('about page shows version', ap and '0.3.1' in ap.inner_text('body'))
+    check('about page shows version', ap and '0.4.0' in ap.inner_text('body'))
     shot('11-about')
 
 print('\n%d/%d passed' % (sum(1 for _, o in results if o), len(results)))

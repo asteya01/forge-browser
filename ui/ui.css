@@ -1,98 +1,95 @@
-:root{--tab-h:40px;--bar-h:46px}
+:root{--tab-h:42px;--bar-h:48px}
 *{-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg1);color:var(--text);font:400 13px/1.3 var(--sans);-webkit-user-select:none;user-select:none}
+::selection{background:color-mix(in srgb,var(--accent) 38%,transparent);color:inherit}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg0);color:var(--text);font:400 13px/1.3 var(--sans);-webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:default;padding:0}
-body.private{--accent:#a58bff;--accent2:#d0c4ff;--accent-ink:#120a30;--accent-soft:color-mix(in srgb,#a58bff 15%,transparent);--accent-glow:color-mix(in srgb,#a58bff 40%,transparent);--accent-grad:linear-gradient(135deg,#d0c4ff,#a58bff)}
-body.private .tabstrip{background:linear-gradient(180deg,#171326,#120f20)}
+/* private windows get their own calm violet palette, whatever theme is chosen */
+body.private{--bg0:#0e0b18;--bg1:#171227;--bg2:#1e1833;--bg3:#272040;--bg4:#352c56;--text:#f1eefb;--muted:#aca6c8;--faint:#716b8f;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.15);--glass:rgba(255,255,255,.05);--glass2:rgba(255,255,255,.09);--accent:#a58bff;--accent2:#d0c4ff;--accent-ink:#120a30;--accent-soft:color-mix(in srgb,#a58bff 16%,transparent);--accent-glow:color-mix(in srgb,#a58bff 40%,transparent);--accent-grad:linear-gradient(180deg,#c4b5ff,#a58bff)}
 
-/* ---- tab strip: floating pills; empty space drags the window ---- */
-.tabstrip{height:var(--tab-h);background:var(--bg0);display:flex;align-items:center;padding:0 0 0 8px;-webkit-app-region:drag;position:relative}
+/* ---- tab strip: Chrome-style tabs; the active tab melts into the toolbar. Empty space drags the window ---- */
+.tabstrip{height:var(--tab-h);background:var(--bg0);display:flex;align-items:flex-end;padding:0 0 0 8px;-webkit-app-region:drag;position:relative}
 body.mac .tabstrip{padding-left:82px}
 body:not(.mac) .tabstrip{padding-right:142px}
 body.sysbar .tabstrip,body.fullscreen .tabstrip{padding-left:8px;padding-right:8px}
-.tabs{display:flex;align-items:center;gap:2px;min-width:0;flex:0 1 auto;height:100%}
+.tabs{display:flex;align-items:flex-end;gap:0;min-width:0;flex:0 1 auto;height:100%}
 .tab,.icon-btn,.ask-btn,.omni,#newtab{-webkit-app-region:no-drag}
-.tab{position:relative;display:flex;align-items:center;gap:8px;flex:1 1 210px;min-width:44px;max-width:232px;height:30px;padding:0 6px 0 10px;border-radius:9px;color:var(--muted);transition:background .15s,color .15s,box-shadow .2s,transform .15s;animation:tabin .22s cubic-bezier(.2,.8,.3,1)}
-@keyframes tabin{from{opacity:0;transform:translateY(5px) scale(.96)}}
-.tab:hover{background:var(--glass2);color:var(--text)}
-.tab.active{background:var(--bg2);color:var(--text);box-shadow:0 0 0 1px var(--line2),0 5px 16px rgba(0,0,0,.28)}
-.tab.active::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;border-radius:2px;background:var(--accent-grad);box-shadow:0 0 12px var(--accent-glow)}
+.tab{position:relative;isolation:isolate;display:flex;align-items:center;gap:8px;flex:1 1 220px;min-width:40px;max-width:240px;height:34px;padding:0 6px 0 12px;color:var(--muted);transition:color .15s;animation:tabin .2s var(--ease)}
+@keyframes tabin{from{opacity:0;transform:translateY(4px)}}
+/* the shape of the tab lives in ::before so inactive tabs can show a soft hover pill */
+.tab::before{content:"";position:absolute;inset:0 0 5px 0;border-radius:9px;background:transparent;transition:background .12s;z-index:-1}
+.tab:not(.active):hover::before{background:var(--glass2)}
+.tab:not(.active):hover{color:var(--text)}
+.tab:not(.active)::after{content:"";position:absolute;right:-.5px;top:9px;bottom:14px;width:1px;background:var(--line2);transition:opacity .12s}
+.tab:not(.active):hover::after,.tab:has(+ .tab:hover)::after,.tab:has(+ .tab.active)::after{opacity:0}
+.tab.active{z-index:2;color:var(--text)}
+.tab.active::before{inset:0;border-radius:10px 10px 0 0;background:var(--bg1)}
+/* curved feet that join the active tab to the toolbar */
+.tab.active::after{content:"";position:absolute;left:-10px;right:-10px;bottom:0;height:10px;z-index:-1;pointer-events:none;
+  background:radial-gradient(circle at 0 0,transparent 9.5px,var(--bg1) 10px) left bottom/10px 10px no-repeat,radial-gradient(circle at 100% 0,transparent 9.5px,var(--bg1) 10px) right bottom/10px 10px no-repeat}
 .tab.dragging{opacity:.4}
-.tab.dropbefore{box-shadow:inset 2px 0 0 var(--accent)}
+.tab.dropbefore::before{box-shadow:inset 2px 0 0 var(--accent)}
 .tab .fav{width:16px;height:16px;flex:none;border-radius:4px;display:grid;place-items:center;overflow:hidden}
 .tab .fav img{width:16px;height:16px;display:block;border-radius:3px}
-.tab .fav svg{width:15px;height:15px;opacity:.7}
-.tab .spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--accent);animation:spin .75s linear infinite}
+.tab .fav svg{width:15px;height:15px;opacity:.65}
+.tab .spin{width:13px;height:13px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--accent);animation:spin .75s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.tab .title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;font-weight:500;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent)}
-.tab .snd{width:14px;height:14px;flex:none;opacity:.85;color:var(--accent)}
+.tab .title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;font-family:var(--sans);font-variation-settings:normal;font-weight:500;font-size:12.5px;letter-spacing:0;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent)}
+.tab .snd{width:14px;height:14px;flex:none;color:var(--muted)}
 .tab .snd svg{width:14px;height:14px}
-.tab .x{width:20px;height:20px;flex:none;border-radius:6px;display:grid;place-items:center;opacity:0;color:var(--muted);transition:opacity .12s,background .12s}
-.tab .x svg{width:11px;height:11px;stroke-width:2.2}
-.tab:hover .x,.tab.active .x{opacity:.85}
+.tab .x{width:20px;height:20px;flex:none;border-radius:50%;display:grid;place-items:center;opacity:0;color:var(--muted);transition:opacity .12s,background .12s}
+.tab .x svg{width:11px;height:11px;stroke-width:2}
+.tab:hover .x,.tab.active .x{opacity:.8}
 .tab .x:hover{background:var(--glass2);color:var(--text);opacity:1}
 .strip-fill{flex:1;height:100%;display:flex;align-items:center}
 body.private .strip-fill::before{content:"Private";margin-left:10px;padding:3px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:12px}
 
-.icon-btn{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--muted);transition:background .12s,color .12s,transform .1s}
+.icon-btn{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--muted);transition:background .12s,color .12s,transform .1s}
 .icon-btn:hover:not(:disabled){background:var(--glass2);color:var(--text)}
 .icon-btn:active:not(:disabled){transform:scale(.92)}
-.icon-btn:disabled{opacity:.3}
+.icon-btn:disabled{opacity:.32}
+.icon-btn svg.i{width:18px;height:18px;stroke-width:1.65}
 .icon-btn.small{width:28px;height:28px}
 .icon-btn.small svg.i{width:16px;height:16px}
-#newtab{margin:0 0 0 4px;flex:none;border-radius:50%;width:28px;height:28px}
+#newtab{margin:0 0 5px 6px;flex:none;width:28px;height:28px}
 .icon-btn:focus-visible,.ask-btn:focus-visible,.tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 
 /* ---- toolbar ---- */
-.toolbar{height:var(--bar-h);background:var(--bg1);display:flex;align-items:center;gap:6px;padding:0 10px 0 8px;border-bottom:1px solid var(--line)}
-.navbtns{display:flex;gap:1px}
-.omni{position:relative;flex:1;min-width:120px;height:34px;display:flex;align-items:center;gap:2px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:0 4px 0 10px;transition:border-color .15s,box-shadow .2s,background .15s}
-.omni:hover{border-color:var(--line2)}
-.omni:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft),0 6px 24px -8px var(--accent-glow)}
-.secure{display:grid;place-items:center;width:22px;height:22px;flex:none;color:var(--muted);margin-right:4px;border-radius:7px}
+.toolbar{position:relative;height:var(--bar-h);background:var(--bg1);display:flex;align-items:center;gap:4px;padding:0 10px 0 8px;box-shadow:inset 0 -1px 0 var(--line)}
+.navbtns{display:flex;gap:0;margin-right:2px}
+.omni{position:relative;flex:1;min-width:120px;height:34px;display:flex;align-items:center;gap:2px;background:var(--bg3);border-radius:17px;padding:0 5px 0 12px;box-shadow:0 0 0 0 transparent;transition:background .15s,box-shadow .15s}
+.omni:hover{background:color-mix(in srgb,var(--bg3) 86%,var(--text))}
+.omni:focus-within{background:var(--bg2);box-shadow:0 0 0 2px var(--accent)}
+.secure{display:grid;place-items:center;width:22px;height:22px;flex:none;color:var(--muted);margin-right:4px;border-radius:50%}
 .secure svg.i{width:15px;height:15px}
 .secure.bad{color:var(--danger)}
-.secure.good{color:var(--ok)}
+.secure.good{color:var(--muted)}
 #url{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:var(--text);font:400 13.5px var(--sans);-webkit-user-select:text;user-select:text;text-overflow:ellipsis}
 #url::placeholder{color:var(--faint)}
-/* when you are not typing, show a friendlier address: the site in bold, the rest quiet */
+/* when you are not typing, show a friendlier address: the site in strong text, the rest quiet */
 .urlview{position:absolute;left:38px;right:96px;top:0;bottom:0;display:flex;align-items:center;font-size:13.5px;white-space:nowrap;overflow:hidden;pointer-events:none;color:var(--faint)}
-.urlview .host{color:var(--text);font-weight:600}
+.urlview .host{color:var(--text);font-weight:500}
 .urlview .rest{overflow:hidden;text-overflow:ellipsis}
 .omni:focus-within .urlview,.urlview:empty{display:none}
 .omni:not(:focus-within) #url.hasview{color:transparent}
-.shield{display:flex;align-items:center;gap:4px;height:24px;padding:0 8px 0 6px;border-radius:8px;color:var(--accent);font-weight:600;font-size:12px;background:var(--accent-soft);cursor:default}
-.shield svg.i{width:14px;height:14px}
+.shield{display:flex;align-items:center;gap:4px;height:24px;padding:0 9px 0 7px;border-radius:12px;color:var(--text);font-weight:500;font-size:12px;background:var(--glass2);cursor:default}
+.shield svg.i{width:14px;height:14px;color:var(--accent)}
 .shield.bump{animation:bump .4s ease}
-@keyframes bump{40%{transform:scale(1.18)}}
+@keyframes bump{40%{transform:scale(1.14)}}
+#star{border-radius:50%}
 #star.on{color:var(--accent)}
-#star.on svg.i{fill:currentColor;filter:drop-shadow(0 0 6px var(--accent-glow))}
-.ask-btn{position:relative;display:flex;align-items:center;gap:6px;height:32px;padding:0 13px 0 10px;border-radius:10px;color:var(--text);font-weight:600;background:var(--glass);border:1px solid var(--line);transition:background .15s,border-color .15s,box-shadow .2s}
-.ask-btn:hover{background:var(--glass2);border-color:var(--accent)}
-.ask-btn .ic svg.i{width:16px;height:16px;color:var(--accent)}
-.ask-btn.on{background:var(--accent-grad);color:var(--accent-ink);border-color:transparent;box-shadow:0 6px 22px -6px var(--accent-glow)}
+#star.on svg.i{fill:currentColor}
+.ask-btn{position:relative;display:flex;align-items:center;gap:6px;height:34px;padding:0 14px 0 11px;margin-left:2px;border-radius:17px;color:var(--text);font-weight:500;background:var(--glass2);transition:background .15s,color .15s}
+.ask-btn:hover{background:var(--bg4)}
+.ask-btn .ic svg.i{width:16px;height:16px;color:var(--accent);stroke-width:1.7}
+.ask-btn.on{background:var(--accent);color:var(--accent-ink)}
 .ask-btn.on .ic svg.i{color:var(--accent-ink)}
 #downloads{position:relative}
-#downloads .dot{position:absolute;right:5px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg1)}
+#downloads .dot{position:absolute;right:7px;top:7px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg1)}
 .progress{position:absolute;left:0;right:0;top:calc(var(--tab-h) + var(--bar-h) - 2px);height:2px;overflow:hidden;opacity:0;transition:opacity .2s;pointer-events:none}
 .progress.on{opacity:1}
-.progress::before{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,var(--accent2),var(--accent),transparent);animation:slide 1.05s ease-in-out infinite}
-@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+.progress::before{content:"";position:absolute;inset:0;width:36%;background:linear-gradient(90deg,transparent,var(--accent),transparent);animation:slide 1.05s ease-in-out infinite}
+@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(280%)}}
 
-/* ---- finishing touches: ambient glow, living omnibox rim ---- */
-@property --ang{syntax:"<angle>";initial-value:0deg;inherits:false}
-.tabstrip{background:radial-gradient(520px 70px at 6% 130%,var(--accent-soft),transparent 70%),var(--bg0)}
-body.private .tabstrip{background:radial-gradient(520px 70px at 6% 130%,var(--accent-soft),transparent 70%),linear-gradient(180deg,#171326,#120f20)}
-.toolbar{position:relative}
-.toolbar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--accent-glow) 22%,var(--accent) 50%,var(--accent-glow) 78%,transparent);opacity:.55;pointer-events:none}
-.omni::before{content:"";position:absolute;inset:-1px;border-radius:12px;padding:1.5px;pointer-events:none;opacity:0;transition:opacity .25s;background:conic-gradient(from var(--ang),transparent 0 55%,var(--accent) 78%,var(--accent2) 90%,transparent 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
-.omni:focus-within::before{opacity:1;--ang:215deg}
-html[data-fx=full] .omni:focus-within::before{animation:rim 3.2s linear infinite}
-.omni:focus-within{border-color:transparent}
-@keyframes rim{to{--ang:360deg}}
-.tab.active{background:linear-gradient(180deg,var(--bg3),var(--bg2))}
-@media (prefers-reduced-motion:reduce){.omni:focus-within::before{animation:none}}
-.tab .title{font-family:var(--sans);font-variation-settings:normal;letter-spacing:0}
-
+@media (prefers-reduced-motion:reduce){.tab{animation:none}}
 html[data-fx=off] *,html[data-fx=off] *::before,html[data-fx=off] *::after{animation:none!important;transition:none!important}
 html[data-font=sans]{--serif:var(--sans)}

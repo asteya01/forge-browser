@@ -4,48 +4,64 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="forge://assets/theme.css"><link rel="stylesheet" href="forge://pages/shared.css"><title>Settings</title>
 <style>
-section{margin-top:34px;scroll-margin-top:24px}
-section h2{font-family:var(--serif);font-weight:400;font-size:30px;margin-bottom:12px}
+section{margin-top:44px;scroll-margin-top:24px}
+section:first-of-type{margin-top:0}
+section h2{font-family:var(--sans);font-weight:600;font-size:17px;letter-spacing:-.01em;margin-bottom:4px}
+section .sub{color:var(--muted);font-size:13.5px;margin:0 0 16px}
+h3.h{font-size:13px;font-weight:600;color:var(--muted);margin:30px 0 10px}
 .checks{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 16px}
 .checks label{display:flex;align-items:center;gap:8px}
 .checks input{accent-color:var(--accent);width:16px;height:16px}
-.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-.tcard{display:flex;flex-direction:column;gap:10px;padding:8px 8px 11px;border-radius:16px;border:2px solid var(--line);background:var(--bg1);cursor:pointer;font-weight:500;text-align:left;transition:border-color .15s,transform .12s,box-shadow .2s}
-.tcard:hover{transform:translateY(-2px)}
-.tcard[aria-checked=true]{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.tcard{display:flex;flex-direction:column;gap:9px;padding:0;border:0;background:none;cursor:pointer;font-weight:500;font-size:13.5px;text-align:left;color:var(--text)}
+.tcard .prev{transition:box-shadow .15s,transform .15s var(--ease)}
+.tcard:hover .prev{transform:translateY(-2px)}
+.tcard[aria-checked=true] .prev{box-shadow:0 0 0 2px var(--bg1),0 0 0 4px var(--accent)}
 .tcard small{display:block;color:var(--faint);font-weight:400;font-size:12px;margin-top:1px}
-.prev{display:block;height:84px;border-radius:10px;padding:10px;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(128,128,128,.25)}
-.prev .bar{display:block;height:10px;border-radius:5px;margin-bottom:8px;background:var(--a)}
-.prev .bar.b{width:70%;opacity:.55;background:var(--t)}
-.prev .dot{position:absolute;right:10px;bottom:10px;width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--a2),var(--a));box-shadow:0 4px 14px -2px var(--a)}
-.prev .bar.a{width:48%}
+.tcard:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:12px}
+/* each theme card is a tiny browser drawn in that theme's own colors */
+.prev{display:block;height:92px;border-radius:10px;position:relative;overflow:hidden;background:var(--p1);box-shadow:0 0 0 1px var(--line2)}
+.prev .st{position:absolute;left:0;right:0;top:0;height:15px;background:var(--p0)}
+.prev .st i{position:absolute;left:7px;bottom:0;width:38px;height:11px;border-radius:5px 5px 0 0;background:var(--p1)}
+.prev .st i+i{left:50px;width:26px;background:var(--p3);opacity:.5;height:8px;bottom:2px;border-radius:4px}
+.prev .tb{position:absolute;left:0;right:0;top:15px;height:15px;background:var(--p1)}
+.prev .tb i{position:absolute;left:8px;right:34px;top:3.5px;height:8px;border-radius:4px;background:var(--p3)}
+.prev .tb b{position:absolute;right:10px;top:4px;width:7px;height:7px;border-radius:50%;background:var(--pa)}
+.prev .pg{position:absolute;left:0;right:0;top:30px;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.prev .pg em{width:13px;height:13px;border-radius:4px;background:var(--pa)}
+.prev .pg u{display:block;width:56%;height:9px;border-radius:5px;background:var(--p3);text-decoration:none}
+.prev .pg s{display:flex;gap:5px;text-decoration:none}
+.prev .pg s span{width:9px;height:9px;border-radius:3px;background:var(--p3)}
+.prev.auto .half{position:absolute;inset:0 0 0 50%;overflow:hidden;background:var(--p1)}
 .swatches{display:flex;gap:9px;flex-wrap:wrap;justify-content:flex-end;max-width:300px}
-.swatch{width:28px;height:28px;border-radius:50%;border:0;cursor:pointer;background:var(--c);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);transition:transform .12s}
-.swatch:hover{transform:scale(1.14)}
-.swatch[aria-checked=true]{box-shadow:0 0 0 3px var(--bg2),0 0 0 5px var(--c)}
+.swatch{width:26px;height:26px;border-radius:50%;border:0;cursor:pointer;background:var(--c);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);transition:transform .12s}
+.swatch:hover{transform:scale(1.12)}
+.swatch[aria-checked=true]{box-shadow:0 0 0 2px var(--bg2),0 0 0 4px var(--c)}
 .swatch:focus-visible,.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .swatch.custom{position:relative;overflow:hidden;background:conic-gradient(#ff4d6d,#f5b21a,#2ee6a6,#19c3d6,#8f7cff,#ff4d6d)}
 .swatch.custom input{position:absolute;inset:-6px;width:44px;height:44px;opacity:0;cursor:pointer}
 .tintbox{display:flex;gap:10px;align-items:center}
-input[type=range]{-webkit-appearance:none;appearance:none;width:200px;height:10px;border-radius:5px;border:0;padding:0;background:linear-gradient(90deg,hsl(0 60% 50%),hsl(60 60% 50%),hsl(120 60% 50%),hsl(180 60% 50%),hsl(240 60% 50%),hsl(300 60% 50%),hsl(360 60% 50%))}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.4)}
-.seg{display:inline-flex;padding:3px;border-radius:12px;background:var(--bg1);border:1px solid var(--line)}
-.seg button{border:0;background:none;padding:7px 16px;border-radius:9px;font-weight:500;color:var(--muted);cursor:pointer}
-.seg button[aria-checked=true]{background:var(--accent-grad);color:var(--accent-ink);font-weight:600}
-.bgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
-.bgcard{display:flex;flex-direction:column;gap:8px;padding:6px 6px 9px;border-radius:14px;border:2px solid var(--line);background:var(--bg1);cursor:pointer;font-weight:500;text-align:left;font-size:13.5px;color:var(--text);transition:border-color .15s,transform .12s}
-.bgcard:hover{transform:translateY(-2px)}
-.bgcard[aria-checked=true]{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
-.bgcard .bp{display:block;height:74px;border-radius:9px;box-shadow:inset 0 0 0 1px rgba(128,128,128,.25);background-color:var(--bg1);display:grid;place-items:center;color:var(--muted)}
-.bgcard .bp svg.i{width:24px;height:24px}
-@media (max-width:560px){.themes{grid-template-columns:1fr}}
+input[type=range]{-webkit-appearance:none;appearance:none;width:200px;height:8px;border-radius:4px;border:0;padding:0;background:linear-gradient(90deg,hsl(0 55% 52%),hsl(60 55% 52%),hsl(120 55% 52%),hsl(180 55% 52%),hsl(240 55% 52%),hsl(300 55% 52%),hsl(360 55% 52%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 1px rgba(0,0,0,.2),0 2px 6px rgba(0,0,0,.4)}
+.seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--bg1);box-shadow:inset 0 0 0 1px var(--line)}
+.seg button{border:0;background:none;padding:6px 15px;border-radius:7px;font-weight:500;font-size:13.5px;color:var(--muted);cursor:pointer;transition:background .12s,color .12s}
+.seg button:hover{color:var(--text)}
+.seg button[aria-checked=true]{background:var(--raise);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.28)}
+.bgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:14px}
+.bgcard{display:flex;flex-direction:column;gap:8px;padding:0;border:0;background:none;cursor:pointer;font-weight:500;text-align:left;font-size:13px;color:var(--text)}
+.bgcard .bp{display:grid;place-items:center;height:70px;border-radius:10px;box-shadow:0 0 0 1px var(--line2);background-color:var(--bg1);color:var(--muted);transition:transform .15s var(--ease),box-shadow .15s}
+.bgcard:hover .bp{transform:translateY(-2px)}
+.bgcard[aria-checked=true] .bp{box-shadow:0 0 0 2px var(--bg2),0 0 0 4px var(--accent)}
+.bgcard:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:12px}
+.bgcard .bp svg.i{width:22px;height:22px}
+@media (max-width:560px){.themes{grid-template-columns:1fr 1fr}}
 </style></head>
 <body><div class="shell"><nav class="side" id="nav"></nav><main class="content">
 <h1 class="title">Settings</h1><p class="lead">Changes save automatically.</p>
-<section id="appearance"><h2>Themes</h2><div class="card" style="padding:18px">
+<section id="appearance"><h2>Themes</h2><p class="sub">Pick a look. Every part of Forge changes at once.</p><div class="card" style="padding:20px">
   <div class="themes" id="themes" role="radiogroup" aria-label="Theme"></div>
 </div>
-<h2 style="margin-top:30px" id="customize">Make it yours</h2><div class="card">
+<h3 class="h" id="customize">Make it yours</h3><div class="card">
   <div class="set"><div class="l"><b>Accent color</b><small>The glow, buttons and highlights.</small></div><div class="swatches" id="swatches" role="radiogroup" aria-label="Accent color"></div></div>
   <div class="set"><div class="l"><b>Background tint</b><small>Shifts the color of every surface.</small></div><div class="tintbox"><input type="range" id="tint" min="0" max="360" step="1" aria-label="Background tint"><button class="btn" id="tintReset" type="button">Reset</button></div></div>
   <div class="set"><div class="l"><b>Headline font</b><small>Fraunces gives titles character. Sans keeps everything clean and simple.</small></div><div class="seg" id="font" role="radiogroup" aria-label="Headline font"><button role="radio" data-v="serif">Serif</button><button role="radio" data-v="sans">Sans</button></div></div>
@@ -53,7 +69,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
   <div class="set"><div class="l"><b>Reset appearance</b><small>Back to the Forge theme with default colors.</small></div><button class="btn" id="resetLook" type="button">Reset</button></div>
 </div></section>
 
-<section id="background"><h2>New tab background</h2><div class="card" style="padding:18px">
+<section id="background"><h2>New tab background</h2><p class="sub">A color, a pattern or your own picture behind the search box.</p><div class="card" style="padding:20px">
   <div class="bgs" id="bgs" role="radiogroup" aria-label="New tab background"></div>
   <div class="set" id="dimRow" hidden style="padding:16px 0 0;border:0"><div class="l"><b>Picture dimming</b><small>Darkens your picture so text stays readable.</small></div><input type="range" id="dim" min="0" max="85" step="1" aria-label="Picture dimming" style="background:linear-gradient(90deg,#fff,#000)"></div>
   <div class="status" id="bgMsg" role="status"></div>

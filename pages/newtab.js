@@ -1,4 +1,7 @@
 (async () => {
+  // the address bar owns the focus ring while it has the keyboard; the page's own box only lights up when it does
+  const fsync = () => document.documentElement.classList.toggle('nofocus', !document.hasFocus());
+  addEventListener('focus', fsync); addEventListener('blur', fsync); fsync();
   const s = await forge.getSettings();
   const applyBg = (st) => {
     const css = bgCss(st); const tone = bgTone(st); const r = document.documentElement;

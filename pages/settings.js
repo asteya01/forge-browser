@@ -13,10 +13,8 @@
   const gal = await forge.themeGallery();
   const cur = { preset: s.themePreset || 'forge', accent: s.themeAccent || '', tint: s.themeTint === '' || s.themeTint == null ? '' : Number(s.themeTint), fx: s.effects || 'lite', font: s.fontStyle || 'serif' };
   const th = $('#themes');
-  th.innerHTML = gal.presets.map((p) => {
-    const bg = p.mode === 'auto' ? `linear-gradient(110deg,${p.bg1} 50%,${p.bg2} 50%)` : p.bg1;
-    return `<button class="tcard" role="radio" data-v="${p.id}"><span class="prev" style="background:${bg};--a:${p.accent};--a2:${p.accent2};--t:${p.mode === 'light' ? '#8a929b' : p.text}"><i class="bar a"></i><i class="bar b"></i><i class="dot"></i></span><span>${esc(p.name)}<small>${p.mode === 'auto' ? 'Dark or light' : p.mode === 'dark' ? 'Dark' : 'Light'}</small></span></button>`;
-  }).join('');
+  const mini = (p, c) => `<span class="prev${p.mode === 'auto' ? ' auto' : ''}" style="--p0:${c.bg0};--p1:${c.bg1};--p3:${c.bg3};--pa:${p.accent}"><span class="st"><i></i><i></i></span><span class="tb"><i></i><b></b></span><span class="pg"><em></em><u></u><s><span></span><span></span><span></span><span></span></s></span>${p.mode === 'auto' ? `<span class="half" style="--p1:${p.bg2}"><span class="st" style="background:#e4e1db"></span><span class="tb" style="background:${p.bg2}"><i style="background:#fff"></i></span><span class="pg"><em></em><u style="background:#fff"></u></span></span>` : ''}</span>`;
+  th.innerHTML = gal.presets.map((p) => `<button class="tcard" role="radio" data-v="${p.id}">${mini(p, { bg0: p.bg0, bg1: p.bg1, bg3: p.bg3 })}<span>${esc(p.name)}<small>${p.mode === 'auto' ? 'Dark or light' : p.mode === 'dark' ? 'Dark' : 'Light'}</small></span></button>`).join('');
   const mark = (box, v) => box.querySelectorAll('[role=radio]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === String(v))));
   const sw = $('#swatches');
   const accentNow = () => cur.accent || (gal.presets.find((p) => p.id === cur.preset) || gal.presets[1]).accent;

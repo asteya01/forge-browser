@@ -81,3 +81,7 @@ headline font and set motion to Full, Light or Off. Themes are defined in `lib/t
 
 The first time Forge runs on Linux it writes a menu entry and icons under `~/.local/share`, so the dock shows the Forge icon and
 the app can be pinned. The `.deb` does the same system-wide.
+
+## Design
+
+Forge uses one calm design system across the toolbar, menus and every `forge://` page: Chrome-style tabs that join the toolbar, a pill address bar, hairline borders, a single accent color, Geist for the interface and Fraunces only for page titles and the wordmark. Themes re-color all of it live. Run `bash test/run_all.sh` to execute every end-to-end suite, and `python3 test/shoot.py /tmp/shots` to capture screenshots of each screen.

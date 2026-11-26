@@ -9,11 +9,14 @@
   --sans:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
   --mono:"Geist Mono",ui-monospace,Menlo,Consolas,monospace;
   --serif:"Fraunces",Georgia,serif;
-  --bg0:#0a0c0f; --bg1:#11141a; --bg2:#171b22; --bg3:#1f242c; --bg4:#2a303a;
-  --line:rgba(255,255,255,.075); --line2:rgba(255,255,255,.14);
-  --text:#efebe5; --muted:#9ba4ae; --faint:#69727d;
-  --glass:rgba(255,255,255,.045); --glass2:rgba(255,255,255,.08);
-  --shadow:0 18px 50px rgba(0,0,0,.45);
+  --bg0:#0c0d10; --bg1:#131418; --bg2:#1a1b20; --bg3:#232429; --bg4:#31333a;
+  --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.13);
+  --text:#f0f0f2; --muted:#a3a6ae; --faint:#6c6f78;
+  --glass:rgba(255,255,255,.04); --glass2:rgba(255,255,255,.075);
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.45);
+  --pill:#232429; --pill-ink:#f0f0f2; --pill-muted:#a3a6ae;
+  --raise:#31333a; --r1:8px; --r2:12px; --r3:16px;
+  --ease:cubic-bezier(.2,.7,.2,1);
   --danger:#ff6b5e; --ok:#58d69a;
   --accent:#ff7a1a; --accent2:#ffb066; --accent-ink:#1a0e04;
   --accent-soft:color-mix(in srgb,var(--accent) 15%,transparent);
@@ -28,7 +31,7 @@
     --text:#1a1c20; --muted:#5d6670; --faint:#8a929b;
     --glass:rgba(255,255,255,.7); --glass2:rgba(255,255,255,.9);
     --shadow:0 18px 50px rgba(40,30,20,.18);
-    --danger:#c8382c; --ok:#23814f; --accent-ink:#fff;
+    --danger:#c8382c; --ok:#23814f; --accent-ink:#fff; --raise:#fff;
     color-scheme:light;
   }
 }
@@ -52,6 +55,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 /* ---- typography polish ---- */
-html{text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01"}
-.title,.clock,section h2,.empty b,.stat b,.hint b,.hd b,.hello i,.brand span,.err-title{font-family:var(--serif);font-variation-settings:"opsz" 144,"SOFT" 100,"WONK" 1;font-optical-sizing:none}
-.mono,.k,.tag,.when,.eng{font-family:var(--mono)}
+html{text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01","tnum" 0}
+/* the serif is kept for the few big moments: page titles, the wordmark, empty states */
+.title,.empty b,.hello i,.brand span,.err-title{font-family:var(--serif);font-variation-settings:"opsz" 144,"SOFT" 100,"WONK" 1;font-optical-sizing:none}
+.mono{font-family:var(--mono)}
