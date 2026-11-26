@@ -2,7 +2,7 @@
 (() => {
   const api = window.forgeUI;
   const $ = (s) => document.querySelector(s);
-  const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const svg = (d) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const ICON = {
     back: svg('<path d="M15 5l-7 7 7 7"/>'),
     forward: svg('<path d="M9 5l7 7-7 7"/>'),
@@ -100,6 +100,21 @@
   }
 
   // ------------------------------------------------------------ toolbar
+  const view = $('#urlview');
+  function paintView(u) {
+    el.url.classList.toggle('hasview', !!u);
+    if (!u) { view.innerHTML = ''; return; }
+    let host = ''; let rest = '';
+    try {
+      const x = new URL(u);
+      if (/^https?:$/.test(x.protocol)) {
+        host = x.host.replace(/^www\./, '');
+        rest = (x.protocol === 'http:' ? ' · http' : '') + (x.pathname === '/' ? '' : x.pathname) + x.search;
+      } else { host = u; }
+    } catch (_) { host = u; }
+    view.innerHTML = '<span class="host"></span><span class="rest"></span>';
+    view.firstChild.textContent = host; view.lastChild.textContent = rest;
+  }
   function prettyUrl(u) {
     if (!u || /^forge:\/\/newtab\/?$/.test(u)) return '';
     return u.replace(/^forge:\/\/([a-z]+)\/$/, 'forge://$1');
@@ -113,6 +128,7 @@
     el.reload.setAttribute('aria-label', t && t.loading ? 'Stop loading' : 'Reload');
     el.progress.classList.toggle('on', !!(t && t.loading));
     if (!editing && document.activeElement !== el.url) el.url.value = prettyUrl(t ? t.url : '');
+    paintView(prettyUrl(t ? t.url : ''));
     const u = t ? t.url : '';
     let ic = ICON.globe; let cls = ''; let tip = '';
     if (/^https:/i.test(u)) { ic = ICON.lock; cls = 'good'; tip = 'Connection is secure'; }
@@ -125,7 +141,7 @@
     el.star.hidden = !u || /^forge:/i.test(u);
     const b = t ? t.blocked : 0;
     el.shield.hidden = !b;
-    if (b) { el.shield.innerHTML = ICON.shield + '<span>' + b + '</span>'; el.shield.title = b + ' tracker' + (b === 1 ? '' : 's') + ' blocked on this page'; }
+    if (b) { const changed = el.shield.dataset.n !== String(b); el.shield.dataset.n = String(b); if (changed) { el.shield.classList.remove('bump'); void el.shield.offsetWidth; el.shield.classList.add('bump'); } el.shield.innerHTML = ICON.shield + '<span>' + b + '</span>'; el.shield.title = b + ' tracker' + (b === 1 ? '' : 's') + ' blocked on this page'; }
     el.ask.classList.toggle('on', state.askOpen);
     el.downloads.hidden = !state.downloads.total;
     el.downloads.querySelector('.dot').style.display = state.downloads.active ? 'block' : 'none';
@@ -136,6 +152,7 @@
     Object.assign(state, s);
     document.body.classList.add(s.platform === 'darwin' ? 'mac' : (s.platform === 'win32' ? 'win' : 'linux'));
     document.body.classList.toggle('sysbar', !!s.systemBar);
+    document.documentElement.dataset.accent = s.accent || 'ember';
     el.url.placeholder = `Search ${s.engine} or enter address`;
     renderTabs(); renderToolbar();
   });

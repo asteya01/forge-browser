@@ -7,6 +7,7 @@ if (location.protocol === 'forge:') {
   const call = (c, a) => ipcRenderer.invoke('page:' + c, a);
   contextBridge.exposeInMainWorld('forge', {
     info: () => call('info'),
+    stats: () => call('stats'),
     getSettings: () => call('settings:get'),
     setSettings: (patch) => call('settings:set', patch),
     getHistory: (o) => call('history:get', o),

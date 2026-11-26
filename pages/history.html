@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src forge: 'unsafe-inline'; script-src forge:; font-src forge:; img-src forge: data:;">
-<title>History</title><link rel="stylesheet" href="forge://pages/shared.css"></head>
-<body><div class="wrap">
-<h1>History</h1><p class="sub">Pages you visited in regular windows. Private windows are never recorded.</p>
-<div class="toolbar"><input id="q" type="search" placeholder="Search history" aria-label="Search history"><button class="btn danger" id="clear">Clear all</button></div>
-<div id="out" class="list"></div>
-</div>
-<script src="forge://pages/shared.js"></script>
-<script src="forge://pages/history.js"></script></body></html>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src forge: 'unsafe-inline'; script-src forge:; font-src forge:; img-src forge: data: https: http:;">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="forge://assets/theme.css"><link rel="stylesheet" href="forge://pages/shared.css"><title>History</title></head>
+<body><div class="shell"><nav class="side" id="nav"></nav><main class="content">
+<h1 class="title">Your <i>history</i></h1><p class="lead">Pages you visited in regular windows. Private windows are never recorded.</p>
+<div class="toolbar"><div class="searchbox" style="flex:1"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></svg><input id="q" type="search" placeholder="Search history" aria-label="Search history"></div><button class="btn danger" id="clear">Clear all</button></div>
+<div id="out" class="card"></div>
+</main></div>
+<script src="forge://pages/shared.js"></script><script src="forge://pages/history.js"></script></body></html>

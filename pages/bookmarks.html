@@ -1,11 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src forge: 'unsafe-inline'; script-src forge:; font-src forge:; img-src forge: data:;">
-<title>Bookmarks</title><link rel="stylesheet" href="forge://pages/shared.css"></head>
-<body><div class="wrap">
-<h1>Bookmarks</h1><p class="sub">Press Ctrl+D (Cmd+D on Mac) on any page to save it here.</p>
-<div class="toolbar"><input id="q" type="search" placeholder="Search bookmarks" aria-label="Search bookmarks"></div>
-<div id="out" class="list"></div>
-</div>
-<script src="forge://pages/shared.js"></script>
-<script src="forge://pages/bookmarks.js"></script></body></html>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src forge: 'unsafe-inline'; script-src forge:; font-src forge:; img-src forge: data: https: http:;">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="forge://assets/theme.css"><link rel="stylesheet" href="forge://pages/shared.css"><title>Bookmarks</title>
+<style>.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.bm{position:relative;display:flex;gap:13px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--bg2);text-decoration:none;color:var(--text);transition:transform .15s,border-color .15s,box-shadow .2s}.bm:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 12px 30px -14px var(--accent-glow)}.bm .tt{min-width:0;flex:1}.bm b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bm small{display:block;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bm .x{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:8px;border:0;background:var(--glass2);color:var(--muted);cursor:pointer;display:grid;place-items:center;opacity:0}.bm:hover .x,.bm:focus-within .x{opacity:1}.bm .x svg.i{width:13px;height:13px}.bm .favicon{width:40px;height:40px;border-radius:12px;font-size:17px}.bm .favicon img{width:22px;height:22px}</style></head>
+<body><div class="shell"><nav class="side" id="nav"></nav><main class="content">
+<h1 class="title">Your <i>bookmarks</i></h1><p class="lead">Press Ctrl+D (Cmd+D on Mac) on any page to save it here.</p>
+<div class="toolbar"><div class="searchbox" style="flex:1"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></svg><input id="q" type="search" placeholder="Search bookmarks" aria-label="Search bookmarks"></div></div>
+<div id="out"></div>
+</main></div>
+<script src="forge://pages/shared.js"></script><script src="forge://pages/bookmarks.js"></script></body></html>

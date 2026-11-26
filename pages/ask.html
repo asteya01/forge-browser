@@ -1,43 +1,57 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src forge: 'unsafe-inline'; script-src forge:; font-src forge:; img-src forge: data:;">
-<title>Ask Forge</title><link rel="stylesheet" href="forge://pages/shared.css">
+<title>Ask Forge</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="forge://assets/theme.css"><link rel="stylesheet" href="forge://pages/shared.css">
 <style>
 html,body{height:100%;overflow:hidden}
-body{display:flex;flex-direction:column;font-size:14px;border-left:1px solid var(--line)}
-header{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
-header img{width:20px;height:20px}
-header b{font-weight:600}
-.who{flex:1;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-header button{border:0;background:none;width:30px;height:30px;border-radius:8px;color:var(--muted);cursor:pointer;font-size:15px}
-header button:hover{background:rgba(127,127,127,.2);color:var(--text)}
-#ctx{padding:8px 14px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
-#ctx label{display:flex;gap:6px;align-items:center;flex:1;min-width:0}
+body{display:flex;flex-direction:column;font-size:14px;border-left:1px solid var(--line);background:linear-gradient(180deg,var(--accent-soft),transparent 160px),var(--bg1)}
+header{display:flex;align-items:center;gap:10px;padding:14px 14px 12px}
+.orb{width:30px;height:30px;border-radius:50%;flex:none;background:radial-gradient(circle at 32% 28%,#fff8,transparent 45%),var(--accent-grad);box-shadow:0 0 22px var(--accent-glow);animation:breathe 4s ease-in-out infinite}
+@keyframes breathe{50%{box-shadow:0 0 32px var(--accent-glow);transform:scale(1.06)}}
+.hd{flex:1;min-width:0}
+.hd b{display:block;font-family:var(--serif);font-weight:400;font-size:21px;line-height:1}
+.who{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+header button{border:0;background:none;width:32px;height:32px;border-radius:9px;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+header button:hover{background:var(--glass2);color:var(--text)}
+header button svg.i{width:16px;height:16px}
+#ctx{margin:0 14px 6px;padding:8px 12px;font-size:12.5px;color:var(--muted);border:1px solid var(--line);border-radius:10px;background:var(--glass);display:flex;gap:8px;align-items:center}
+#ctx label{display:flex;gap:8px;align-items:center;flex:1;min-width:0}
+#ctx input{accent-color:var(--accent)}
 #ctx span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#log{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
-.msg{max-width:92%;padding:9px 12px;border-radius:12px;white-space:pre-wrap;word-wrap:break-word;line-height:1.5}
-.msg.user{align-self:flex-end;background:var(--ember);color:var(--ember-ink);border-bottom-right-radius:4px}
-.msg.bot{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
-.msg.err{align-self:stretch;color:var(--danger);border:1px solid var(--danger);background:transparent;max-width:100%}
-.msg code{background:var(--bg2);padding:1px 5px;border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
-.msg pre{background:var(--bg2);padding:10px;border-radius:8px;overflow:auto;margin:6px 0;white-space:pre}
+#log{flex:1;overflow:auto;padding:10px 14px 14px;display:flex;flex-direction:column;gap:12px}
+.msg{position:relative;max-width:92%;padding:10px 13px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word;line-height:1.55}
+.msg.user{align-self:flex-end;background:var(--accent-grad);color:var(--accent-ink);border-bottom-right-radius:5px;font-weight:500;box-shadow:0 8px 20px -10px var(--accent-glow)}
+.msg.bot{align-self:flex-start;background:var(--bg2);border:1px solid var(--line);border-bottom-left-radius:5px}
+.msg.err{align-self:stretch;color:var(--danger);border:1px solid var(--danger);background:transparent;max-width:100%;border-radius:12px}
+.msg code{background:var(--bg3);padding:1px 6px;border-radius:5px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+.msg pre{background:var(--bg0);border:1px solid var(--line);padding:11px;border-radius:10px;overflow:auto;margin:8px 0;white-space:pre}
 .msg pre code{background:none;padding:0}
+.cp{position:absolute;right:6px;bottom:-12px;width:26px;height:26px;border-radius:8px;border:1px solid var(--line2);background:var(--bg3);color:var(--muted);cursor:pointer;display:grid;place-items:center;opacity:0;transition:opacity .12s}
+.msg:hover .cp,.cp:focus-visible{opacity:1}
+.cp:hover{color:var(--text)}
+.cp svg.i{width:13px;height:13px}
 .hint{color:var(--muted);text-align:center;margin:auto 10px}
-.hint b{display:block;color:var(--text);font-size:15px;margin-bottom:4px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:14px}
-.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
-.chip:hover{border-color:var(--ember)}
-form{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--line);align-items:flex-end}
-textarea{flex:1;resize:none;min-height:40px;max-height:140px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);line-height:1.4}
-textarea:focus{outline:0;border-color:var(--ember);box-shadow:0 0 0 3px var(--ember-soft)}
-#setup{padding:18px 16px}
+.hint b{display:block;color:var(--text);font-family:var(--serif);font-weight:400;font-size:30px;margin-bottom:6px}
+.chips{display:flex;flex-direction:column;gap:8px;margin-top:20px}
+.chip{border:1px solid var(--line2);background:var(--glass);border-radius:12px;padding:10px 14px;font-size:13.5px;cursor:pointer;text-align:left;color:var(--text);transition:border-color .12s,transform .12s}
+.chip:hover{border-color:var(--accent);transform:translateX(3px)}
+form{display:flex;gap:8px;margin:0 14px 14px;padding:8px 8px 8px 14px;align-items:flex-end;border:1px solid var(--line2);border-radius:18px;background:var(--bg2);transition:border-color .15s,box-shadow .2s}
+form:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+textarea{flex:1;resize:none;min-height:34px;max-height:140px;padding:7px 0;border:0;background:none;line-height:1.4;outline:0;font:inherit;color:inherit}
+textarea::placeholder{color:var(--faint)}
+textarea:focus,textarea:focus-visible{outline:0;box-shadow:none}
+#send{height:34px;padding:0 15px;border-radius:12px}
+#setup{margin:6px 14px;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--bg2)}
 #setup p{color:var(--muted);margin:8px 0 14px}
 #setup .row2{display:flex;gap:8px}
 #setup input{flex:1}
-.dots::after{content:"…";animation:b 1s steps(3) infinite}@keyframes b{50%{opacity:.3}}
+.dots::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);animation:pulse 1s ease-in-out infinite}@keyframes pulse{50%{opacity:.25;transform:scale(.7)}}
+@media (prefers-reduced-motion:reduce){.orb,.dots::after{animation:none}}
 </style></head>
 <body>
-<header><img src="forge://assets/logo.svg" alt=""><b>Ask Forge</b><span id="who" class="who"></span><button id="new" title="New chat" aria-label="New chat">↺</button><button id="close" title="Close" aria-label="Close panel">✕</button></header>
+<header><span class="orb" aria-hidden="true"></span><div class="hd"><b>Ask Forge</b><span id="who" class="who"></span></div><button id="new" title="New chat" aria-label="New chat"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg></button><button id="close" title="Close" aria-label="Close panel"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
 <div id="setup" hidden><b>Add your <span id="setupName">API</span> key</b><p>Ask sends your question, and the page text if you allow it, straight from this computer to the AI service. Your key is stored encrypted on this computer and never goes anywhere else. You can also pick Ollama in Settings to run Ask on your own computer without a key.</p><div class="row2"><input type="password" id="key" placeholder="sk-ant-…" autocomplete="off" aria-label="API key"><button class="btn primary" id="saveKey">Save</button></div></div>
 <div id="main" style="display:none;flex:1;min-height:0;flex-direction:column">
   <div id="ctx"><label><input type="checkbox" id="inc" checked> <span id="ctxLabel">Use this page</span></label></div>

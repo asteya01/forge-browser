@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; img-src 'self' data: https: http:;">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Forge Browser</title>
+<link rel="stylesheet" href="../assets/theme.css">
 <link rel="stylesheet" href="ui.css">
 </head>
 <body>
@@ -21,6 +22,7 @@
   </div>
   <form id="omni" class="omni" autocomplete="off">
     <span id="secure" class="secure" title=""></span>
+    <span id="urlview" class="urlview" aria-hidden="true"></span>
     <input id="url" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Address bar" placeholder="Search or enter address" role="combobox" aria-expanded="false">
     <span id="shield" class="shield" hidden title=""></span>
     <button id="star" type="button" class="icon-btn small" title="Bookmark this page (Ctrl+D)" aria-label="Bookmark this page"></button>

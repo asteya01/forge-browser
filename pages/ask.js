@@ -39,7 +39,7 @@
     if (ev.type === 'text') { cur.classList.remove('dots'); cur._t += ev.text; cur.innerHTML = md(cur._t); log.scrollTop = log.scrollHeight; }
     else {
       if (ev.type === 'error') { cur.remove(); add('err', ev.message); convo.pop(); }
-      else if (cur._t) convo.push({ role: 'assistant', content: cur._t });
+      else if (cur._t) { convo.push({ role: 'assistant', content: cur._t }); const t = cur._t; const cp = document.createElement('button'); cp.className = 'cp'; cp.setAttribute('aria-label', 'Copy answer'); cp.title = 'Copy'; cp.innerHTML = ICONS.copy; cp.addEventListener('click', () => { navigator.clipboard.writeText(t).catch(() => {}); cp.innerHTML = ICONS.check; setTimeout(() => { cp.innerHTML = ICONS.copy; }, 1200); }); cur.appendChild(cp); }
       else { cur.remove(); }
       busy = null; cur = null; $('#send').textContent = 'Send'; q.focus();
     }

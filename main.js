@@ -7,6 +7,7 @@ const {
 } = require('electron');
 
 app.setName('Forge Browser');
+if (process.platform === 'win32') app.setAppUserModelId('com.forgeline.browser');
 if (process.env.FORGE_DEBUG_PORT) app.commandLine.appendSwitch('remote-debugging-port', process.env.FORGE_DEBUG_PORT);
 if (process.env.FORGE_USER_DATA) app.setPath('userData', process.env.FORGE_USER_DATA);
 if (process.env.FORGE_NO_GPU) app.disableHardwareAcceleration();
@@ -47,6 +48,13 @@ const ctx = {
       else h.unshift({ url, title: title || '', time: Date.now(), visits: 1 });
       if (h.length > 5000) h.length = 5000;
       stores.history.save();
+    },
+    setIcon(url, icon) {
+      let o; try { o = new URL(url).origin; } catch (_) { return; }
+      const h = stores.history.data;
+      let changed = false;
+      for (const r of h.slice(0, 40)) { if (r.url.startsWith(o) && r.icon !== icon) { r.icon = icon; changed = true; } }
+      if (changed) stores.history.save();
     },
     setTitle(url, title) {
       const r = stores.history.data.find((x) => x.url === url);
@@ -170,6 +178,11 @@ function setupSession(ses, isPrivate) {
   ses.protocol.handle('forge', (req) => {
     const file = internalFile(new URL(req.url));
     if (!file || !fs.existsSync(file)) return new Response('Not found', { status: 404 });
+    if (file.endsWith('.html')) {
+      // tell the page the accent colour before it paints, so there is no colour flash
+      const html = fs.readFileSync(file, 'utf8').replace('<html ', `<html data-accent="${stores.settings.data.accent || 'ember'}" `);
+      return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    }
     return net.fetch(pathToFileURL(file).toString());
   });
   const S = () => stores.settings.data;
@@ -186,6 +199,7 @@ function setupSession(ses, isPrivate) {
         && !typedHttp.has(d.url) && !allowedHttpHosts.has(u.hostname)) {
       u.protocol = 'https:';
       const target = u.toString();
+      S().httpsUpgradedTotal = (S().httpsUpgradedTotal || 0) + 1; stores.settings.save();
       const mgr = d.webContents ? managerFor(d.webContents) : null;
       const tab = mgr && mgr.tabs.find((t) => t.wc.id === d.webContents.id);
       if (tab) tab.upgraded.add(target);
@@ -279,7 +293,8 @@ function suggestions(text) {
   const list = [];
   if (!direct.isSearch) list.push({ kind: 'go', title: 'Go to ' + text.trim(), url: direct.url });
   list.push({ kind: 'search', title: `Search ${engine.name} for "${text.trim()}"`, url: resolveInput('? ' + text.trim(), stores.settings.data.searchEngine).url });
-  for (const o of out.slice(0, 6)) list.push({ kind: o.kind, title: o.title, url: o.url });
+  const iconFor = (u) => { let o; try { o = new URL(u).origin; } catch (_) { return ''; } const r = stores.history.data.find((x) => x.icon && x.url.startsWith(o)); return r ? r.icon : ''; };
+  for (const o of out.slice(0, 6)) list.push({ kind: o.kind, title: o.title, url: o.url, icon: iconFor(o.url) });
   return list.slice(0, 8);
 }
 
@@ -302,7 +317,7 @@ onUI('suggest-select', (w, i) => { const p = w.popups.get('suggest'); if (p && !
 onUI('open-menu', (w, rect) => {
   if (w.togglesClosed('menu')) return;
   const t = w.active;
-  w.showPopup('menu', { x: rect.right - 264, y: rect.bottom + 6, width: 264, height: 520, data: { zoom: t ? Math.round(t.wc.getZoomFactor() * 100) : 100, isPrivate: w.isPrivate, mac: isMac } });
+  w.showPopup('menu', { x: rect.right - 300, y: rect.bottom + 6, width: 300, height: 600, data: { zoom: t ? Math.round(t.wc.getZoomFactor() * 100) : 100, isPrivate: w.isPrivate, mac: isMac, accent: stores.settings.data.accent, blocked: stores.settings.data.trackersBlockedTotal || 0, upgraded: stores.settings.data.httpsUpgradedTotal || 0, page: t ? ctx.blockedFor(t.wc.id) : 0 } });
 });
 onUI('open-find', (w, rect) => {
   w.showPopup('find', { x: rect.right - 360, y: rect.bottom + 6, width: 352, height: 48, data: {} });
@@ -330,8 +345,8 @@ ipcMain.handle('ui:suggest', async (e, { text, rect }) => {
   if (!list.length) { w.hidePopups('find'); const p = w.popups.get('suggest'); if (p && !p.isDestroyed()) p.hide(); return []; }
   const h = Math.min(8, list.length) * 40 + 12;
   const p = w.popups.get('suggest');
-  if (p && !p.isDestroyed() && p.isVisible()) w.updatePopup('suggest', { height: h, data: { list, selected: -1 } });
-  else await w.showPopup('suggest', { x: rect.x, y: rect.y + rect.h + 4, width: rect.w, height: h, data: { list, selected: -1 }, focus: false });
+  if (p && !p.isDestroyed() && p.isVisible()) w.updatePopup('suggest', { height: h, data: { list, selected: -1, q: text, accent: stores.settings.data.accent } });
+  else await w.showPopup('suggest', { x: rect.x, y: rect.y + rect.h + 4, width: rect.w, height: h, data: { list, selected: -1, q: text, accent: stores.settings.data.accent }, focus: false });
   return list;
 });
 onUI('find', (w, { text, forward, findNext }) => w.find(text, { forward, findNext }));
@@ -395,6 +410,7 @@ const SETTING_KEYS = {
   searchEngine: (v) => (ENGINES[v] ? v : null),
   homepage: (v) => (/^(https?:\/\/|forge:\/\/newtab$)/.test(v) ? v : null),
   theme: (v) => (['dark', 'light', 'system'].includes(v) ? v : null),
+  accent: (v) => (['ember', 'violet', 'azure', 'mint', 'rose', 'gold'].includes(v) ? v : null),
   systemTitleBar: (v) => (typeof v === 'boolean' ? v : null),
   blockTrackers: (v) => (typeof v === 'boolean' ? v : null),
   httpsUpgrade: (v) => (typeof v === 'boolean' ? v : null),
@@ -420,6 +436,7 @@ onPage('settings:set', (w, patch) => {
   refreshAll();
   return stores.settings.data;
 });
+onPage('stats', () => ({ blocked: stores.settings.data.trackersBlockedTotal || 0, upgraded: stores.settings.data.httpsUpgradedTotal || 0, bookmarks: stores.bookmarks.data.length, history: stores.history.data.length }));
 onPage('info', () => ({ version: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome, platform: process.platform, trackerHosts: BLOCKLIST_COUNT, blockedTotal: stores.settings.data.trackersBlockedTotal, keyStorage: safeStorage.isEncryptionAvailable() ? 'keychain' : 'session' }));
 onPage('history:get', (w, { q = '', limit = 300 } = {}) => {
   const s = String(q).toLowerCase();
@@ -435,7 +452,8 @@ onPage('topsites', () => {
   const by = new Map();
   for (const h of stores.history.data) {
     let o; try { o = new URL(h.url).origin; } catch (_) { continue; }
-    const r = by.get(o) || { url: o + '/', title: '', visits: 0 };
+    const r = by.get(o) || { url: o + '/', title: '', visits: 0, icon: '' };
+    if (!r.icon && h.icon) r.icon = h.icon;
     r.visits += h.visits || 1; if (!r.title && h.title && h.url === o + '/') r.title = h.title; by.set(o, r);
   }
   return [...by.values()].sort((a, b) => b.visits - a.visits).slice(0, 8).map((r) => ({ ...r, title: r.title || hostOf(r.url).replace(/^www\./, '') }));
@@ -499,7 +517,8 @@ if (!gotLock) { app.quit(); } else {
   app.on('second-instance', (_e, argv) => {
     const url = argv.slice(1).find((a) => /^(https?:\/\/|file:\/\/)/i.test(a));
     const w = [...windows][0];
-    if (w) { if (w.win.isMinimized()) w.win.restore(); w.win.focus(); if (url) w.openTab(url); } else ctx.openWindow({ url });
+    if (argv.includes('--private')) { ctx.openWindow({ private: true, url }); return; }
+    if (w) { if (w.win.isMinimized()) w.win.restore(); w.win.focus(); if (url) w.openTab(url); else if (argv.includes('--new-window')) ctx.openWindow({}); } else ctx.openWindow({ url });
   });
 
   app.on('web-contents-created', (_e, contents) => {
@@ -509,9 +528,10 @@ if (!gotLock) { app.quit(); } else {
   app.whenReady().then(() => {
     stores = new Stores();
     nativeTheme.themeSource = stores.settings.data.theme;
+    if (isMac && app.dock && !app.isPackaged) app.dock.setIcon(path.join(ROOT, 'assets', 'icon.png'));
     buildAppMenu();
     const url = process.argv.slice(1).find((a) => /^(https?:\/\/|file:\/\/)/i.test(a));
-    ctx.openWindow({ url });
+    ctx.openWindow({ url, private: process.argv.includes('--private') });
     app.on('activate', () => { if (!windows.size) ctx.openWindow({}); });
     nativeTheme.on('updated', () => { for (const w of windows) w.applyTheme(); });
   });
