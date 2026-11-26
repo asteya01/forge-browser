@@ -29,7 +29,6 @@
   let data = null;
 
   function menu(d) {
-    document.documentElement.dataset.accent = d.accent || 'ember';
     const mod = d.mac ? '⌘' : 'Ctrl+';
     const item = (a, ic, label, key) => `<button class="mi" data-a="${a}">${I[ic]}<span>${label}</span>${key ? `<span class="k">${key}</span>` : ''}</button>`;
     const n = (x) => Number(x || 0).toLocaleString();
@@ -72,7 +71,6 @@
     return esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + w.length)) + '</mark>' + esc(t.slice(i + w.length));
   };
   function suggest(d) {
-    document.documentElement.dataset.accent = d.accent || document.documentElement.dataset.accent || 'ember';
     list = d.list; sel = d.selected ?? -1;
     root.innerHTML = '<div class="sug" role="listbox"></div>';
     const box = root.firstChild;
@@ -124,8 +122,14 @@
     root.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => P.action('downloads', b.dataset.a, { id: b.dataset.id })));
   }
 
+  const applyTheme = (t) => {
+    if (!t) return; const r = document.documentElement;
+    for (const [k, v] of Object.entries(t.vars)) r.style.setProperty(k, v);
+    r.style.colorScheme = t.colorScheme; r.dataset.fx = t.fx;
+  };
   P.onData((m) => {
     if (m.kind !== kind) return;
+    applyTheme(m.theme);
     data = m.data;
     if (kind === 'menu') menu(data);
     else if (kind === 'suggest') suggest(data);

@@ -7,10 +7,14 @@ const {
 } = require('electron');
 
 app.setName('Forge Browser');
+if (process.platform === 'linux') app.setDesktopName('forge-browser.desktop');
 if (process.platform === 'win32') app.setAppUserModelId('com.forgeline.browser');
 if (process.env.FORGE_DEBUG_PORT) app.commandLine.appendSwitch('remote-debugging-port', process.env.FORGE_DEBUG_PORT);
 if (process.env.FORGE_USER_DATA) app.setPath('userData', process.env.FORGE_USER_DATA);
 if (process.env.FORGE_NO_GPU) app.disableHardwareAcceleration();
+// smoother rendering: rasterize on the GPU when there is one, and use Wayland natively when the desktop runs it
+app.commandLine.appendSwitch('enable-gpu-rasterization');
+if (process.platform === 'linux') app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'forge', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
@@ -21,6 +25,7 @@ const { ENGINES, resolveInput, siteOf, hostOf, isPrivateHost } = require('./lib/
 const { isTrackerHost, count: BLOCKLIST_COUNT } = require('./lib/blocklist');
 const { streamAnswer, listOllamaModels, PROVIDERS } = require('./lib/ask');
 const { BrowserWindowManager } = require('./lib/window');
+const THEMES = require('./lib/theme');
 
 const isMac = process.platform === 'darwin';
 const ROOT = __dirname;
@@ -35,10 +40,94 @@ let persistentSes = null;
 const memKeys = {};                   // API keys kept in memory when the system keychain is unavailable
 const asks = new Map();               // request id -> AbortController
 
+// ------------------------------------------------------------------ Linux: make Forge a proper app
+// Without a desktop entry the dock shows a generic gear. On every start we make sure the user has one that points at
+// this copy of Forge, with its icon, so it can be found in the app menu and pinned to the dock.
+function registerLinuxApp() {
+  if (process.platform !== 'linux' || process.env.FORGE_NO_REGISTER) return;
+  try {
+    const os = require('os');
+    const exe = process.execPath;
+    if (/^\/(usr|opt)\//.test(exe) && fs.existsSync('/usr/share/applications/forge-browser.desktop')) return; // installed from the .deb
+    const home = os.homedir();
+    const appsDir = path.join(home, '.local/share/applications');
+    const file = path.join(appsDir, 'forge-browser.desktop');
+    const flags = process.argv.includes('--no-sandbox') ? ' --no-sandbox' : '';
+    const q = (s) => `"${s.replace(/(["\\$`])/g, '\\$1')}"`;
+    const exec = q(exe) + flags;
+    const version = app.getVersion();
+    const body = `[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Forge Browser
+GenericName=Web Browser
+Comment=Forge ahead. A fast, private browser with Ask built in.
+Exec=${exec} %U
+Icon=forge-browser
+Terminal=false
+StartupNotify=true
+StartupWMClass=forge-browser
+Categories=Network;WebBrowser;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+Actions=new-window;private-window;
+X-Forge-Version=${version}
+X-Forge-Exec=${exe}
+
+[Desktop Action new-window]
+Name=New Window
+Exec=${exec} --new-window
+
+[Desktop Action private-window]
+Name=New Private Window
+Exec=${exec} --private
+`;
+    let current = ''; try { current = fs.readFileSync(file, 'utf8'); } catch (_) { /* none yet */ }
+    const iconFile = path.join(home, '.local/share/icons/hicolor/512x512/apps/forge-browser.png');
+    if (current && !current.includes('X-Forge-Version') && fs.existsSync(iconFile)) return;   // made by install.sh: leave it
+    if (current === body && fs.existsSync(iconFile)) return;
+    fs.mkdirSync(appsDir, { recursive: true });
+    fs.writeFileSync(file, body, { mode: 0o755 });
+    const iconDir = path.join(ROOT, 'assets', 'icons');
+    let sizes = []; try { sizes = fs.readdirSync(iconDir).map((f) => parseInt(f, 10)).filter((n) => n && n <= 512); } catch (_) { /* packaged without sizes */ }
+    if (!sizes.length) sizes = [512];
+    for (const size of sizes) {
+      const d = path.join(home, `.local/share/icons/hicolor/${size}x${size}/apps`);
+      fs.mkdirSync(d, { recursive: true });
+      fs.copyFileSync(size === 512 && !fs.existsSync(path.join(iconDir, '512.png')) ? path.join(ROOT, 'assets', 'icon.png') : path.join(iconDir, size + '.png'), path.join(d, 'forge-browser.png'));
+    }
+    const { execFile } = require('child_process');
+    execFile('update-desktop-database', ['-q', appsDir], { timeout: 8000 }, () => {});
+    execFile('gtk-update-icon-cache', ['-q', '-t', '-f', path.join(home, '.local/share/icons/hicolor')], { timeout: 8000 }, () => {});
+  } catch (e) { console.error('could not register the app entry:', e.message); }
+}
+
+// ------------------------------------------------------------------ theme
+function migrateSettings() {
+  const s = stores.settings.data;
+  if (s.themePreset === undefined) {
+    s.themePreset = s.theme === 'light' ? 'daylight' : (s.theme === 'system' ? 'auto' : 'forge');
+    const map = { violet: '#8f7cff', azure: '#2f9bff', mint: '#22c997', rose: '#ff5c93', gold: '#f5b21a' };
+    if (map[s.accent]) s.themeAccent = map[s.accent];
+    stores.settings.save();
+  }
+}
+function themeInfo() {
+  const s = stores.settings.data;
+  const sysDark = s.themePreset === 'auto' ? nativeTheme.shouldUseDarkColors : true;
+  return THEMES.resolve(s, sysDark);
+}
+function themeStyleAttr(t) { return `data-fx="${t.fx}" data-font="${t.serif ? 'serif' : 'sans'}" style="color-scheme:${t.colorScheme};${Object.entries(t.vars).map(([k, v]) => `${k}:${v}`).join(';')}"`; }
+function applyThemeEverywhere() {
+  const t = themeInfo();
+  nativeTheme.themeSource = stores.settings.data.themePreset === 'auto' ? 'system' : t.mode;
+  for (const w of windows) { w.applyTheme(); w.queueState(); w.pushThemeToPages(t); }
+}
+
 // ------------------------------------------------------------------ helpers the window code uses
 const ctx = {
   settings: () => stores.settings.data,
-  theme: () => { const t = stores.settings.data.theme; return t === 'light' || t === 'dark' ? t : (nativeTheme.shouldUseDarkColors ? 'dark' : 'light'); },
+  theme: () => themeInfo().mode,
+  themeInfo: () => themeInfo(),
   homepage: () => stores.settings.data.homepage || 'forge://newtab',
   history: {
     visit(url, title) {
@@ -179,8 +268,8 @@ function setupSession(ses, isPrivate) {
     const file = internalFile(new URL(req.url));
     if (!file || !fs.existsSync(file)) return new Response('Not found', { status: 404 });
     if (file.endsWith('.html')) {
-      // tell the page the accent colour before it paints, so there is no colour flash
-      const html = fs.readFileSync(file, 'utf8').replace('<html ', `<html data-accent="${stores.settings.data.accent || 'ember'}" `);
+      // hand the page its theme before it paints, so there is no colour flash
+      const html = fs.readFileSync(file, 'utf8').replace('<html ', `<html ${themeStyleAttr(themeInfo())} `);
       return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
     }
     return net.fetch(pathToFileURL(file).toString());
@@ -317,7 +406,7 @@ onUI('suggest-select', (w, i) => { const p = w.popups.get('suggest'); if (p && !
 onUI('open-menu', (w, rect) => {
   if (w.togglesClosed('menu')) return;
   const t = w.active;
-  w.showPopup('menu', { x: rect.right - 300, y: rect.bottom + 6, width: 300, height: 600, data: { zoom: t ? Math.round(t.wc.getZoomFactor() * 100) : 100, isPrivate: w.isPrivate, mac: isMac, accent: stores.settings.data.accent, blocked: stores.settings.data.trackersBlockedTotal || 0, upgraded: stores.settings.data.httpsUpgradedTotal || 0, page: t ? ctx.blockedFor(t.wc.id) : 0 } });
+  w.showPopup('menu', { x: rect.right - 300, y: rect.bottom + 6, width: 300, height: 600, data: { zoom: t ? Math.round(t.wc.getZoomFactor() * 100) : 100, isPrivate: w.isPrivate, mac: isMac, blocked: stores.settings.data.trackersBlockedTotal || 0, upgraded: stores.settings.data.httpsUpgradedTotal || 0, page: t ? ctx.blockedFor(t.wc.id) : 0 } });
 });
 onUI('open-find', (w, rect) => {
   w.showPopup('find', { x: rect.right - 360, y: rect.bottom + 6, width: 352, height: 48, data: {} });
@@ -345,8 +434,8 @@ ipcMain.handle('ui:suggest', async (e, { text, rect }) => {
   if (!list.length) { w.hidePopups('find'); const p = w.popups.get('suggest'); if (p && !p.isDestroyed()) p.hide(); return []; }
   const h = Math.min(8, list.length) * 40 + 12;
   const p = w.popups.get('suggest');
-  if (p && !p.isDestroyed() && p.isVisible()) w.updatePopup('suggest', { height: h, data: { list, selected: -1, q: text, accent: stores.settings.data.accent } });
-  else await w.showPopup('suggest', { x: rect.x, y: rect.y + rect.h + 4, width: rect.w, height: h, data: { list, selected: -1, q: text, accent: stores.settings.data.accent }, focus: false });
+  if (p && !p.isDestroyed() && p.isVisible()) w.updatePopup('suggest', { height: h, data: { list, selected: -1, q: text } });
+  else await w.showPopup('suggest', { x: rect.x, y: rect.y + rect.h + 4, width: rect.w, height: h, data: { list, selected: -1, q: text }, focus: false });
   return list;
 });
 onUI('find', (w, { text, forward, findNext }) => w.find(text, { forward, findNext }));
@@ -409,8 +498,13 @@ function urlSetting(v, allowPrivate) {
 const SETTING_KEYS = {
   searchEngine: (v) => (ENGINES[v] ? v : null),
   homepage: (v) => (/^(https?:\/\/|forge:\/\/newtab$)/.test(v) ? v : null),
-  theme: (v) => (['dark', 'light', 'system'].includes(v) ? v : null),
-  accent: (v) => (['ember', 'violet', 'azure', 'mint', 'rose', 'gold'].includes(v) ? v : null),
+  themePreset: (v) => (v === 'auto' || THEMES.PRESETS.some((p) => p.id === v) ? v : null),
+  themeAccent: (v) => (v === '' || /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null),
+  themeTint: (v) => (v === '' ? '' : (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 360 ? Math.round(Number(v)) : null)),
+  effects: (v) => (['full', 'lite', 'off'].includes(v) ? v : null),
+  fontStyle: (v) => (['serif', 'sans'].includes(v) ? v : null),
+  shortcuts: (v) => (Array.isArray(v) && v.length <= 24 && v.every((x) => x && /^https?:\/\//.test(x.url) && String(x.url).length < 500) ? v.map((x) => ({ url: String(x.url), title: String(x.title || '').slice(0, 60) })) : null),
+  hiddenSites: (v) => (Array.isArray(v) && v.length <= 200 && v.every((x) => typeof x === 'string' && x.length < 300) ? v : null),
   systemTitleBar: (v) => (typeof v === 'boolean' ? v : null),
   blockTrackers: (v) => (typeof v === 'boolean' ? v : null),
   httpsUpgrade: (v) => (typeof v === 'boolean' ? v : null),
@@ -432,10 +526,11 @@ onPage('settings:set', (w, patch) => {
     if (ok !== null) stores.settings.data[k] = ok;
   }
   stores.settings.save();
-  if ('theme' in (patch || {})) { nativeTheme.themeSource = stores.settings.data.theme; for (const x of windows) x.applyTheme(); }
+  if (['themePreset', 'themeAccent', 'themeTint', 'effects', 'fontStyle'].some((k) => k in (patch || {}))) applyThemeEverywhere();
   refreshAll();
   return stores.settings.data;
 });
+onPage('theme:gallery', () => ({ ...THEMES.gallery(), current: themeInfo() }));
 onPage('stats', () => ({ blocked: stores.settings.data.trackersBlockedTotal || 0, upgraded: stores.settings.data.httpsUpgradedTotal || 0, bookmarks: stores.bookmarks.data.length, history: stores.history.data.length }));
 onPage('info', () => ({ version: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome, platform: process.platform, trackerHosts: BLOCKLIST_COUNT, blockedTotal: stores.settings.data.trackersBlockedTotal, keyStorage: safeStorage.isEncryptionAvailable() ? 'keychain' : 'session' }));
 onPage('history:get', (w, { q = '', limit = 300 } = {}) => {
@@ -448,16 +543,44 @@ onPage('history:delete', (w, { urls, all } = {}) => {
   stores.history.save();
   return true;
 });
-onPage('topsites', () => {
-  const by = new Map();
+const nice = (u) => {
+  const h = hostOf(u).replace(/^www\./, ''); const p = h.split('.');
+  let n = p.length >= 2 ? p[p.length - 2] : p[0];
+  if (p.length > 2 && n.length <= 3) n = p[p.length - 3];
+  return n ? n[0].toUpperCase() + n.slice(1) : h;
+};
+const originOf = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.origin : ''; } catch (_) { return ''; } };
+function shortcutList() {
+  const S = stores.settings.data; const hidden = new Set(S.hiddenSites || []);
+  const icons = new Map(); const visits = new Map();
   for (const h of stores.history.data) {
-    let o; try { o = new URL(h.url).origin; } catch (_) { continue; }
-    const r = by.get(o) || { url: o + '/', title: '', visits: 0, icon: '' };
-    if (!r.icon && h.icon) r.icon = h.icon;
-    r.visits += h.visits || 1; if (!r.title && h.title && h.url === o + '/') r.title = h.title; by.set(o, r);
+    const o = originOf(h.url); if (!o) continue;
+    if (h.icon && !icons.has(o)) icons.set(o, h.icon);
+    visits.set(o, (visits.get(o) || 0) + (h.visits || 1));
   }
-  return [...by.values()].sort((a, b) => b.visits - a.visits).slice(0, 8).map((r) => ({ ...r, title: r.title || hostOf(r.url).replace(/^www\./, '') }));
+  const out = []; const seen = new Set();
+  for (const s of S.shortcuts || []) { const o = originOf(s.url); if (!o || seen.has(o)) continue; seen.add(o); out.push({ url: s.url, label: s.title || nice(s.url), icon: icons.get(o) || '', pinned: true }); }
+  const auto = [...visits.entries()].filter(([o]) => !seen.has(o) && !hidden.has(o) && !/^https?:\/\/(localhost|127\.|0\.0\.0\.0)/.test(o)).sort((a, b) => b[1] - a[1]);
+  for (const [o] of auto) { if (out.length >= 9) break; out.push({ url: o + '/', label: nice(o), icon: icons.get(o) || '', pinned: false }); }
+  return out;
+}
+onPage('shortcuts:get', () => shortcutList());
+onPage('shortcuts:add', (w, { url, title } = {}) => {
+  let u = String(url || '').trim(); if (!u) return shortcutList();
+  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  const o = originOf(u); if (!o) return shortcutList();
+  const S = stores.settings.data;
+  S.shortcuts = [...(S.shortcuts || []).filter((x) => originOf(x.url) !== o), { url: u, title: String(title || '').slice(0, 40) }].slice(-24);
+  S.hiddenSites = (S.hiddenSites || []).filter((x) => x !== o);
+  stores.settings.save(); return shortcutList();
 });
+onPage('shortcuts:remove', (w, url) => {
+  const o = originOf(url); const S = stores.settings.data;
+  S.shortcuts = (S.shortcuts || []).filter((x) => originOf(x.url) !== o);
+  if (o && !(S.hiddenSites || []).includes(o)) S.hiddenSites = [...(S.hiddenSites || []), o].slice(-200);
+  stores.settings.save(); return shortcutList();
+});
+onPage('topsites', () => shortcutList());
 onPage('bookmarks:get', () => stores.bookmarks.data);
 onPage('bookmarks:remove', (w, id) => { ctx.removeBookmark(id); return true; });
 onPage('data:clear', async (w, o = {}) => {
@@ -527,7 +650,9 @@ if (!gotLock) { app.quit(); } else {
 
   app.whenReady().then(() => {
     stores = new Stores();
-    nativeTheme.themeSource = stores.settings.data.theme;
+    migrateSettings();
+    registerLinuxApp();
+    nativeTheme.themeSource = stores.settings.data.themePreset === 'auto' ? 'system' : themeInfo().mode;
     if (isMac && app.dock && !app.isPackaged) app.dock.setIcon(path.join(ROOT, 'assets', 'icon.png'));
     buildAppMenu();
     const url = process.argv.slice(1).find((a) => /^(https?:\/\/|file:\/\/)/i.test(a));

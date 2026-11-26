@@ -69,3 +69,15 @@ python3 test/mock_anthropic.py &   # then restart with FORGE_ASK_API_KEY=sk-ant-
 ## License
 
 MIT. See `LICENSE`.
+
+## Themes and effects
+
+Settings > Themes has ten presets (Forge, Midnight, Aurora, Neon, Dusk, Ocean, Graphite, Daylight, Sakura, Meadow) and a
+"Match system" option. Under "Make it yours" you can pick any accent color, shift the background tint, choose a serif or sans
+headline font and set motion to Full, Light or Off. Themes are defined in `lib/theme.js` and reach the toolbar, menus and every
+`forge://` page as CSS custom properties.
+
+## Linux: running from a folder
+
+The first time Forge runs on Linux it writes a menu entry and icons under `~/.local/share`, so the dock shows the Forge icon and
+the app can be pinned. The `.deb` does the same system-wide.

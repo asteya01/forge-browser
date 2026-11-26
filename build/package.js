@@ -21,7 +21,6 @@ function copyApp(dest) {
   const p = JSON.parse(fs.readFileSync(path.join(dest, 'package.json'), 'utf8'));
   delete p.devDependencies; delete p.dependencies; delete p.scripts;
   fs.writeFileSync(path.join(dest, 'package.json'), JSON.stringify(p, null, 2));
-  rm(path.join(dest, 'assets/icons')); // the window only needs icon.png; the rest are for packaging
 }
 const unzip = (zip, dest) => { fs.mkdirSync(dest, { recursive: true }); execFileSync('unzip', ['-q', '-o', zip, '-d', dest]); };
 const zipDir = (dir, zipPath) => { rm(zipPath); execFileSync('zip', ['-q', '-r', '-y', zipPath, path.basename(dir)], { cwd: path.dirname(dir) }); };

@@ -132,9 +132,9 @@ with sync_playwright() as p:
     go('forge://settings'); sp = tabpage('forge://settings'); time.sleep(.8)
     check('settings page loads', sp and 'Block trackers' in sp.inner_text('body'))
     sp.select_option('#searchEngine', 'brave'); time.sleep(.4)
-    sp.click('.tcard[data-v=light]'); time.sleep(.8)
+    sp.click('.tcard[data-v=daylight]'); time.sleep(.8)
     shot('10-settings-light')
-    sp.click('.swatch[data-v=violet]'); time.sleep(.5); shot('10b-settings-violet'); sp.click('.swatch[data-v=ember]'); sp.click('.tcard[data-v=dark]'); time.sleep(.5)
+    sp.click('.tcard[data-v=neon]'); time.sleep(.8); shot('10b-settings-neon'); sp.click('.tcard[data-v=forge]'); time.sleep(.5)
     go('test query'); time.sleep(1)
     check('search engine setting applied', 'search.brave.com' in U.input_value('#url'), U.input_value('#url'))
 
@@ -153,7 +153,7 @@ with sync_playwright() as p:
 
     # about
     go('forge://about'); ap = tabpage('forge://about'); time.sleep(.8)
-    check('about page shows version', ap and '0.2.0' in ap.inner_text('body'))
+    check('about page shows version', ap and '0.3.0' in ap.inner_text('body'))
     shot('11-about')
 
 print('\n%d/%d passed' % (sum(1 for _, o in results if o), len(results)))

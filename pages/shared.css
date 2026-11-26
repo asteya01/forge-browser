@@ -75,7 +75,6 @@ input:focus,select:focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 3
 .status{color:var(--ok);font-size:13.5px;min-height:1.5em;margin-top:10px}
 
 /* ---- atmosphere ---- */
-body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.05;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
 .title{font-weight:380;letter-spacing:-.025em}
 .title i{font-weight:300;background:var(--accent-grad);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.06em}
 .side::after{content:"";position:absolute;inset:0 0 auto 0;height:220px;pointer-events:none;background:radial-gradient(240px 180px at 30% 0,var(--accent-soft),transparent 75%)}
@@ -86,3 +85,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;op
 .spot::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),var(--accent-soft),transparent 70%)}
 .spot:hover::before,.spot:hover::after{opacity:1}
 .card.spot::after{z-index:0}
+
+html[data-fx=off] *,html[data-fx=off] *::before,html[data-fx=off] *::after{animation:none!important;transition:none!important}
+html[data-font=sans]{--serif:var(--sans)}
+html[data-font=sans] .title i,html[data-font=sans] .hello i,html[data-font=sans] .brand span{font-style:normal}

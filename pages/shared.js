@@ -29,6 +29,7 @@ window.ICONS = {
   sliders: I('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
   copy: I('<rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>'),
   check: I('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  plus: I('<path d="M12 5v14M5 12h14"/>'),
   arrow: I('<path d="M5 12h14M13 6l6 6-6 6"/>'),
 };
 window.renderNav = (active, subs) => {
@@ -46,3 +47,11 @@ document.addEventListener('pointermove', (e) => {
   const r = t.getBoundingClientRect();
   t.style.setProperty('--mx', (e.clientX - r.left) + 'px'); t.style.setProperty('--my', (e.clientY - r.top) + 'px');
 }, { passive: true });
+
+// live theme updates (settings changes apply to every open internal page)
+window.applyTheme = (t) => {
+  const r = document.documentElement;
+  for (const [k, v] of Object.entries(t.vars)) r.style.setProperty(k, v);
+  r.style.colorScheme = t.colorScheme; r.dataset.fx = t.fx; r.dataset.font = t.serif ? 'serif' : 'sans';
+};
+if (window.forge && forge.onTheme) forge.onTheme(window.applyTheme);

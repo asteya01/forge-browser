@@ -148,11 +148,17 @@
     document.body.classList.toggle('fullscreen', !!state.fullscreen);
   }
 
+  function applyTheme(t) {
+    const key = JSON.stringify(t); if (key === applyTheme.last) return; applyTheme.last = key;
+    const r = document.documentElement;
+    for (const [k, v] of Object.entries(t.vars)) r.style.setProperty(k, v);
+    r.style.colorScheme = t.colorScheme; r.dataset.fx = t.fx; r.dataset.font = t.serif ? 'serif' : 'sans';
+  }
   api.on('state', (s) => {
     Object.assign(state, s);
     document.body.classList.add(s.platform === 'darwin' ? 'mac' : (s.platform === 'win32' ? 'win' : 'linux'));
     document.body.classList.toggle('sysbar', !!s.systemBar);
-    document.documentElement.dataset.accent = s.accent || 'ember';
+    if (s.theme) applyTheme(s.theme);
     el.url.placeholder = `Search ${s.engine} or enter address`;
     renderTabs(); renderToolbar();
   });
