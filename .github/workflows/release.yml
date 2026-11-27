@@ -26,6 +26,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y zip unzip dpkg
       - name: Install dependencies
         run: npm ci
+      - name: Make sure the Electron runtime is present
+        run: test -d node_modules/electron/dist || node node_modules/electron/install.js
       - name: Build all packages
         run: node build/package.js
       - name: Write checksums
