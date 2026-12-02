@@ -31,6 +31,14 @@ const isMac = process.platform === 'darwin';
 const ROOT = __dirname;
 let stores;
 const windows = new Set();
+function dayKey(t = Date.now()) { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function countToday() {
+  const days = (stores.settings.data.trackerDays = stores.settings.data.trackerDays || {});
+  const k = dayKey(); days[k] = (days[k] || 0) + 1;
+  const keep = new Set(Array.from({ length: 14 }, (_, i) => dayKey(Date.now() - i * 864e5)));
+  for (const d of Object.keys(days)) if (!keep.has(d)) delete days[d];
+}
+function blockedThisWeek() { const days = stores.settings.data.trackerDays || {}; let n = 0; for (let i = 0; i < 7; i++) n += days[dayKey(Date.now() - i * 864e5)] || 0; return n; }
 const blocked = new Map();            // webContents id -> trackers blocked on the current page
 const typedHttp = new Set();          // http:// addresses the user typed on purpose (not upgraded)
 const allowedHttpHosts = new Set();   // hosts the user chose to open over http
@@ -305,6 +313,7 @@ function setupSession(ses, isPrivate) {
       if (d.webContents) {
         blocked.set(d.webContents.id, (blocked.get(d.webContents.id) || 0) + 1);
         S().trackersBlockedTotal = (S().trackersBlockedTotal || 0) + 1;
+        countToday();
         stores.settings.save();
         const mgr = managerFor(d.webContents); if (mgr) mgr.queueState();
       }
@@ -508,6 +517,8 @@ const SETTING_KEYS = {
   themePreset: (v) => (v === 'auto' || THEMES.PRESETS.some((p) => p.id === v) ? v : null),
   themeAccent: (v) => (v === '' || /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null),
   themeTint: (v) => (v === '' ? '' : (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 360 ? Math.round(Number(v)) : null)),
+  layout: (v) => (['classic', 'compact'].includes(v) ? v : null),
+  newtabCards: (v) => (typeof v === 'boolean' ? v : null),
   effects: (v) => (['full', 'lite', 'off'].includes(v) ? v : null),
   newtabBg: (v) => (v === 'image' || /^[a-z0-9-]{1,24}$/.test(v) ? v : null),
   newtabBgDim: (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 85 ? Math.round(Number(v)) : null),
@@ -556,7 +567,7 @@ onPage('bg:pick', async (w) => {
   return { ok: true };
 });
 onPage('theme:gallery', () => ({ ...THEMES.gallery(), current: themeInfo() }));
-onPage('stats', () => ({ blocked: stores.settings.data.trackersBlockedTotal || 0, upgraded: stores.settings.data.httpsUpgradedTotal || 0, bookmarks: stores.bookmarks.data.length, history: stores.history.data.length }));
+onPage('stats', () => ({ week: blockedThisWeek(), blocked: stores.settings.data.trackersBlockedTotal || 0, upgraded: stores.settings.data.httpsUpgradedTotal || 0, bookmarks: stores.bookmarks.data.length, history: stores.history.data.length }));
 onPage('info', () => ({ version: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome, platform: process.platform, trackerHosts: BLOCKLIST_COUNT, blockedTotal: stores.settings.data.trackersBlockedTotal, keyStorage: safeStorage.isEncryptionAvailable() ? 'keychain' : 'session' }));
 onPage('history:get', (w, { q = '', limit = 300 } = {}) => {
   const s = String(q).toLowerCase();
@@ -614,7 +625,7 @@ onPage('data:clear', async (w, o = {}) => {
   if (o.cache) await ses.clearCache();
   if (o.cookies) await ses.clearStorageData();
   if (o.downloads) { for (let i = downloads.length - 1; i >= 0; i--) if (downloads[i].state !== 'progressing') downloads.splice(i, 1); }
-  if (o.counter) { stores.settings.data.trackersBlockedTotal = 0; stores.settings.save(); }
+  if (o.counter) { stores.settings.data.trackersBlockedTotal = 0; stores.settings.data.trackerDays = {}; stores.settings.save(); }
   refreshAll();
   return true;
 });

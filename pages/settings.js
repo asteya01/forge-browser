@@ -11,7 +11,7 @@
   }
   // ---- themes
   const gal = await forge.themeGallery();
-  const cur = { preset: s.themePreset || 'forge', accent: s.themeAccent || '', tint: s.themeTint === '' || s.themeTint == null ? '' : Number(s.themeTint), fx: s.effects || 'lite', font: s.fontStyle || 'serif' };
+  const cur = { preset: s.themePreset || 'forge', accent: s.themeAccent || '', tint: s.themeTint === '' || s.themeTint == null ? '' : Number(s.themeTint), fx: s.effects || 'lite', font: s.fontStyle || 'serif', layout: s.layout || 'classic' };
   const th = $('#themes');
   const mini = (p, c) => `<span class="prev${p.mode === 'auto' ? ' auto' : ''}" style="--p0:${c.bg0};--p1:${c.bg1};--p3:${c.bg3};--pa:${p.accent}"><span class="st"><i></i><i></i></span><span class="tb"><i></i><b></b></span><span class="pg"><em></em><u></u><s><span></span><span></span><span></span><span></span></s></span>${p.mode === 'auto' ? `<span class="half" style="--p1:${p.bg2}"><span class="st" style="background:#e4e1db"></span><span class="tb" style="background:${p.bg2}"><i style="background:#fff"></i></span><span class="pg"><em></em><u style="background:#fff"></u></span></span>` : ''}</span>`;
   th.innerHTML = gal.presets.map((p) => `<button class="tcard" role="radio" data-v="${p.id}">${mini(p, { bg0: p.bg0, bg1: p.bg1, bg3: p.bg3 })}<span>${esc(p.name)}<small>${p.mode === 'auto' ? 'Dark or light' : p.mode === 'dark' ? 'Dark' : 'Light'}</small></span></button>`).join('');
@@ -20,7 +20,7 @@
   const accentNow = () => cur.accent || (gal.presets.find((p) => p.id === cur.preset) || gal.presets[1]).accent;
   sw.innerHTML = gal.accents.map((c) => `<button class="swatch" role="radio" data-v="${c}" style="--c:${c}" aria-label="Accent ${c}"></button>`).join('')
     + '<label class="swatch custom" title="Pick any color"><input type="color" id="customAccent" aria-label="Custom accent color"></label>';
-  const paint = () => { mark(th, cur.preset); mark(sw, cur.accent); mark($('#font'), cur.font); mark($('#fx'), cur.fx); $('#tint').value = cur.tint === '' ? ((gal.presets.find((p) => p.id === cur.preset) || {}).h || 0) : cur.tint; $('#customAccent').value = accentNow().length === 7 ? accentNow() : '#ff7a1a';
+  const paint = () => { mark(th, cur.preset); mark(sw, cur.accent); mark($('#font'), cur.font); mark($('#layout'), cur.layout); mark($('#fx'), cur.fx); $('#tint').value = cur.tint === '' ? ((gal.presets.find((p) => p.id === cur.preset) || {}).h || 0) : cur.tint; $('#customAccent').value = accentNow().length === 7 ? accentNow() : '#ff7a1a';
     $('#fxNote').textContent = cur.fx === 'full' ? 'Adds a forge glow and cursor-following sparks to the new tab. Needs a decent graphics card.' : cur.fx === 'lite' ? 'Calm and flat. Easy on your computer.' : 'No animation at all. Fastest.'; };
   const apply = (patch) => save2(patch);
   async function save2(patch) { await forge.setSettings(patch); }
@@ -29,9 +29,10 @@
   $('#customAccent').addEventListener('input', (e) => { cur.accent = e.target.value; mark(sw, ''); apply({ themeAccent: cur.accent }); });
   let tt; $('#tint').addEventListener('input', (e) => { cur.tint = Number(e.target.value); clearTimeout(tt); tt = setTimeout(() => apply({ themeTint: cur.tint }), 60); });
   $('#tintReset').addEventListener('click', () => { cur.tint = ''; paint(); apply({ themeTint: '' }); });
+  $('#layout').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; cur.layout = b.dataset.v; paint(); apply({ layout: cur.layout }); });
   $('#font').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; cur.font = b.dataset.v; paint(); apply({ fontStyle: cur.font }); });
   $('#fx').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; cur.fx = b.dataset.v; paint(); apply({ effects: cur.fx }); });
-  $('#resetLook').addEventListener('click', () => { Object.assign(cur, { preset: 'forge', accent: '', tint: '', fx: 'lite', font: 'serif' }); paint(); apply({ themePreset: 'forge', themeAccent: '', themeTint: '', effects: 'lite', fontStyle: 'serif' }); });
+  $('#resetLook').addEventListener('click', () => { Object.assign(cur, { preset: 'forge', accent: '', tint: '', fx: 'lite', font: 'serif', layout: 'classic' }); paint(); apply({ themePreset: 'forge', themeAccent: '', themeTint: '', effects: 'lite', fontStyle: 'serif', layout: 'classic' }); });
   paint();
 
   // ---- new tab background
@@ -58,7 +59,7 @@
   });
   let dt; $('#dim').addEventListener('input', (e) => { bgCur.dim = Number(e.target.value); clearTimeout(dt); dt = setTimeout(() => forge.setSettings({ newtabBgDim: bgCur.dim }), 80); });
   forge.info().then((i) => { if (i.platform === 'linux') $('#sysbarRow').hidden = false; });
-  for (const k of ['systemTitleBar', 'blockTrackers', 'httpsUpgrade', 'blockThirdPartyCookies', 'sendGpc']) { const e = $('#' + k); e.checked = !!s[k]; e.addEventListener('change', () => save(k, e.checked)); }
+  for (const k of ['systemTitleBar', 'blockTrackers', 'httpsUpgrade', 'blockThirdPartyCookies', 'sendGpc', 'newtabCards']) { const e = $('#' + k); e.checked = !!s[k]; e.addEventListener('change', () => save(k, e.checked)); }
 
   const prov = $('#askProvider'); prov.value = s.askProvider;
   const showProv = () => document.querySelectorAll('.prov').forEach((n) => { n.hidden = !n.dataset.p.split(' ').includes(prov.value); });

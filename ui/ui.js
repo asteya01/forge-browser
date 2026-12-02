@@ -158,6 +158,7 @@
     Object.assign(state, s);
     document.body.classList.add(s.platform === 'darwin' ? 'mac' : (s.platform === 'win32' ? 'win' : 'linux'));
     document.body.classList.toggle('sysbar', !!s.systemBar);
+    document.body.classList.toggle('compact', s.layout === 'compact');
     if (s.theme) applyTheme(s.theme);
     el.url.placeholder = `Search ${s.engine} or enter address`;
     renderTabs(); renderToolbar();

@@ -54,6 +54,16 @@ with sync_playwright() as p:
     check('plain background clears it', nt.evaluate("document.getElementById('bg').style.background") == '')
     st.click('#resetLook'); ui.wait_for_timeout(800)
     check('reset returns to the Forge theme', st.evaluate("document.querySelector('.tcard[aria-checked=true]').dataset.v") == 'forge' and ui.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()") == '#ff7a1a')
+    # ---- layout and weekly card
+    st.click('#layout button[data-v=compact]'); ui.wait_for_timeout(700)
+    check('compact layout centers the address box', ui.evaluate("document.body.classList.contains('compact') && (()=>{const r=document.querySelector('.omni').getBoundingClientRect();return Math.abs((r.left+r.right)/2-innerWidth/2)<120})()"))
+    st.click('#layout button[data-v=classic]'); ui.wait_for_timeout(700)
+    check('classic layout restores the full-width box', ui.evaluate("!document.body.classList.contains('compact') && document.querySelector('.omni').getBoundingClientRect().width>innerWidth*.55"))
+    nt.reload(); ui.wait_for_timeout(1200)
+    check('new tab shows Favorites and the weekly card', nt.evaluate("!document.getElementById('favh').hidden && !document.getElementById('week').hidden && document.getElementById('wkn').textContent.length>5"))
+    st.evaluate("document.getElementById('newtabCards').click()"); ui.wait_for_timeout(600); nt.reload(); ui.wait_for_timeout(1000)
+    check('weekly card can be turned off', nt.evaluate("document.getElementById('week').hidden && document.getElementById('favh').hidden"))
+    st.evaluate("document.getElementById('newtabCards').click()"); ui.wait_for_timeout(500)
     # cost of the new tab page: frames drawn per second and main-thread busyness
     nt.evaluate("document.documentElement.dataset.fx='lite'"); ui.wait_for_timeout(300)
     n = nt.evaluate("new Promise(r=>{let c=0;const t0=performance.now();const f=()=>{c++;if(performance.now()-t0<2000)requestAnimationFrame(f);else r(c)};requestAnimationFrame(f)})")

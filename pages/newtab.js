@@ -27,6 +27,15 @@
     $('#sites').querySelectorAll('.rm').forEach((b) => b.addEventListener('click', async (e) => { e.preventDefault(); e.stopPropagation(); paintSites(await forge.removeShortcut(b.closest('.tile').href)); }));
     $('#add').addEventListener('click', () => { $('#su').value = ''; $('#st').value = ''; $('#dlg').showModal(); $('#su').focus(); });
   }
+  if (s.newtabCards) {
+    document.body.classList.add('cards'); $('#favh').hidden = false; $('#week').hidden = false;
+    $('.wi').innerHTML = ICONS.shield;
+    forge.stats().then((st) => {
+      const n = st.week || 0;
+      $('#wkn').textContent = n === 0 ? 'No trackers blocked yet this week' : `Forge blocked ${n.toLocaleString()} tracker${n === 1 ? '' : 's'} this week`;
+      $('#wkt').textContent = s.blockTrackers ? 'Tracker blocking is on.' : 'Tracker blocking is off. Turn it on in settings.';
+    });
+  }
   paintSites(await forge.shortcuts());
   $('#cancel').addEventListener('click', () => $('#dlg').close());
   $('#addf').addEventListener('submit', async (e) => {

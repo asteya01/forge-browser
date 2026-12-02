@@ -85,3 +85,7 @@ the app can be pinned. The `.deb` does the same system-wide.
 ## Design
 
 Forge uses one calm design system across the toolbar, menus and every `forge://` page: Chrome-style tabs that join the toolbar, a pill address bar, hairline borders, a single accent color, Geist for the interface and Fraunces only for page titles and the wordmark. Themes re-color all of it live. Run `bash test/run_all.sh` to execute every end-to-end suite, and `python3 test/shoot.py /tmp/shots` to capture screenshots of each screen.
+
+## Layout options (0.5.0)
+
+Settings > Make it yours > Toolbar layout switches between Classic (full-width address box) and Compact (flat toolbar, address box centered). The new tab can show a Favorites heading and a weekly card with the number of trackers Forge blocked in the last seven days (kept as per-day counts for 14 days in the profile; Clear data > counter resets it).

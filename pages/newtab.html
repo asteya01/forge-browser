@@ -69,6 +69,21 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog h2{font-size:18px;font-weight:600;margin-bottom:6px;font-family:var(--sans)}
 dialog label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
 dialog .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:22px}
+body.cards main{justify-content:flex-start;padding-top:max(8vh,56px);padding-bottom:96px}
+body.cards .sc{justify-content:flex-start;margin-top:14px;width:100%;max-width:640px}
+body.cards .sec{align-self:center;width:100%;max-width:640px;margin:44px 0 0;font:600 15px var(--sans);color:var(--text)}
+body.cards .sec[hidden]{display:none}
+body.cards .tile{width:96px}
+.week{width:100%;max-width:640px}
+.week[hidden]{display:none}
+.week .sec{margin-top:36px}
+.wk{display:flex;align-items:center;gap:14px;margin-top:12px;padding:14px 18px;border-radius:14px;background:var(--bg3);box-shadow:inset 0 0 0 1px var(--line)}
+.wk .wi{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
+.wk .wi svg.i{width:19px;height:19px}
+.wk b{display:block;font-weight:600;font-size:14.5px}
+.wk small{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}
+.wk a{margin-left:auto;font-size:13px;font-weight:500;color:var(--muted);text-decoration:none;padding:6px 10px;border-radius:8px;white-space:nowrap}
+.wk a:hover{background:var(--glass2);color:var(--text)}
 @media (max-width:560px){.brand img{width:44px;height:44px}.brand b{font-size:44px}}
 </style></head>
 <body><div id="bg" aria-hidden="true"></div><div class="heat" aria-hidden="true"></div><canvas id="embers" aria-hidden="true"></canvas>
@@ -76,7 +91,9 @@ dialog .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:22px}
 <main>
 <div class="brand"><img src="forge://assets/logo.svg" alt=""><b>Forge</b></div>
 <form id="f"><div class="pill"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></svg><input id="q" type="text" autofocus autocomplete="off" spellcheck="false" aria-label="Search or enter address" placeholder="Search or enter address"><span class="eng" id="eng"></span></div></form>
+<h2 class="sec" id="favh" hidden>Favorites</h2>
 <div class="sc" id="sites"></div>
+<section class="week" id="week" hidden><h2 class="sec">This week</h2><div class="wk"><span class="wi"></span><div><b id="wkn"></b><small id="wkt"></small></div><a href="forge://settings#privacy">Protection settings</a></div></section>
 </main>
 <a class="custom" href="forge://settings#appearance" id="customize"></a>
 <dialog id="dlg"><form method="dialog" id="addf"><h2>Add shortcut</h2><label for="su">Address</label><input type="text" id="su" placeholder="example.com" autocomplete="off" spellcheck="false"><label for="st">Name (optional)</label><input type="text" id="st" placeholder="Example" autocomplete="off"><div class="acts"><button class="btn" type="button" id="cancel">Cancel</button><button class="btn primary" type="submit">Add</button></div></form></dialog>
